@@ -339,7 +339,7 @@ export async function followCounts(t: Target): Promise<{ followers: number | nul
   };
 }
 
-export type FollowPerson = { id: string; name: string; sub: string };
+export type FollowPerson = { id: string; name: string; sub: string; avatarUrl: string };
 
 /**
  * Followers of / people followed by a user or gym, as plain rows. The follow endpoints return several shapes
@@ -359,6 +359,6 @@ export async function followPeople(t: Target, which: "followers" | "following"):
     if (!id || seen.has(id)) return [];
     seen.add(id);
     const name = `${String(inner.first_name ?? "")} ${String(inner.last_name ?? "")}`.trim() || String(inner.full_name ?? inner.name ?? inner.email ?? "Unknown");
-    return [{ id, name, sub: String(inner.email ?? "") }];
+    return [{ id, name, sub: String(inner.email ?? ""), avatarUrl: String(inner.avatar_url ?? row.avatar_url ?? "") }];
   });
 }

@@ -10,6 +10,7 @@ import {
   LuArrowLeft, LuBuilding2, LuLock, LuMaximize2, LuMessageCircle, LuRefreshCw, LuSearch, LuSend, LuShieldCheck, LuSmile, LuSquarePen, LuThumbsUp, LuUser, LuX,
 } from "react-icons/lu";
 import { Avatar } from "@/components/ui/parts";
+import { mediaUrl } from "@/lib/api/http";
 import { followPeople, onAudienceChange, type FollowPerson } from "@/lib/api/social";
 import CompareKeys from "./CompareKeys";
 import NewMessage from "./NewMessage";
@@ -142,7 +143,7 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
             <ul className="grid gap-0.5">
               {shown.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-background">
-                  <Avatar name={p.name} size={size} />
+                  <Avatar name={p.name} size={size} src={mediaUrl(p.avatarUrl)} />
                   <Link href={`/users/${p.id}`} className="min-w-0 flex-1 hover:underline">
                     <span className="block truncate font-semibold">{p.name}</span>
                     <span className="block truncate text-[13px] text-muted">{view === "followers" ? "Follows you" : "Following"}</span>
@@ -186,12 +187,12 @@ function ChatRow({ m, c, size, onPick, children }: { m: Messaging; c: Conversati
     <li>
       <button onClick={() => { void m.openConversation(c); onPick?.(c); }} aria-current={on}
         className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${on ? "bg-primary-50" : "hover:bg-background"}`}>
-        <Avatar name={c.title} size={size} />
+        <Avatar name={c.title} size={size} src={mediaUrl(c.avatarUrl)} />
         <span className="min-w-0 flex-1">
           <span className={`block truncate ${c.unread ? "font-bold" : "font-semibold"}`}>{c.title}</span>
           {children ?? (
             <span className={`block truncate text-[13px] ${c.unread ? "font-semibold text-foreground" : "text-muted"}`}>
-              {c.unread ? `${c.unread} new message${c.unread === 1 ? "" : "s"}` : c.sub || "Conversation"}
+              {c.unread ? `${c.unread} new message${c.unread === 1 ? "" : "s"}` : c.sub || (c.lastAt ? <><LuLock size={11} className="mr-1 inline" />{stamp(time(c.lastAt))}</> : "No messages yet")}
             </span>
           )}
         </span>
@@ -325,7 +326,7 @@ const STAMP_GAP = 15 * 60_000; // a quiet spell longer than this gets a time lin
 
 const EMOJI = ["😀", "😂", "😍", "🥰", "😎", "🤔", "😢", "👍", "🙏", "💪", "🔥", "🎉", "❤️", "💯", "👏", "🏋️"];
 
-function Bubbles({ messages, title, lockedNote }: { messages: Message[]; title: string; lockedNote: string }) {
+function Bubbles({ messages, title, avatar, lockedNote }: { messages: Message[]; title: string; avatar: string; lockedNote: string }) {
   let lastMine = -1;
   for (let i = messages.length - 1; i >= 0; i--) if (messages[i].mine) { lastMine = i; break; }
 
@@ -348,7 +349,7 @@ function Bubbles({ messages, title, lockedNote }: { messages: Message[]; title: 
           <div key={msg.id}>
             {quiet && at > 0 && <p className="py-3 text-center text-xs font-medium text-muted">{stamp(at)}</p>}
             <div className={`flex items-end gap-2 ${joinsPrev ? "mt-0.5" : "mt-2.5"} ${msg.mine ? "justify-end" : ""}`}>
-              {!msg.mine && (joinsNext ? <span className="w-7 shrink-0" /> : <Avatar name={title} size={28} />)}
+              {!msg.mine && (joinsNext ? <span className="w-7 shrink-0" /> : <Avatar name={title} size={28} src={avatar} />)}
               <div title={at ? stamp(at) : undefined}
                 className={`max-w-[75%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 leading-snug ${shape} ${msg.mine ? "bg-primary text-white" : "bg-background text-foreground"} ${msg.pending ? "opacity-70" : ""}`}>
                 {msg.locked ? (
@@ -422,7 +423,7 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
     <div className="flex min-h-0 flex-1 flex-col">
       <header className={`flex items-center gap-2 border-b border-line ${compact ? "px-2 py-2" : "px-3 py-2.5 sm:px-4"}`}>
         {onBack && <button aria-label="Back to conversations" onClick={onBack} className={`${iconBtn} ${compact ? "" : "lg:hidden"}`}><LuArrowLeft size={18} /></button>}
-        <Avatar name={c.title} size={compact ? 34 : 40} />
+        <Avatar name={c.title} size={compact ? 34 : 40} src={mediaUrl(c.avatarUrl)} />
         <span className="min-w-0 flex-1">
           <b className={`block truncate ${compact ? "" : "text-[17px]"}`}>{c.title}</b>
           <span className="flex items-center gap-1 truncate text-xs text-muted">
@@ -460,15 +461,15 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
             </div>
           ) : (
             <div className="grid place-items-center gap-2 py-12 text-center">
-              <Avatar name={c.title} size={64} />
+              <Avatar name={c.title} size={64} src={mediaUrl(c.avatarUrl)} />
               <b className="text-lg">{c.title}</b>
               <p className="text-muted">Say hello — this is the start of your conversation.</p>
             </div>
           )
-        ) : <Bubbles messages={m.messages} title={c.title} lockedNote={lockedNote} />}
+        ) : <Bubbles messages={m.messages} title={c.title} avatar={mediaUrl(c.avatarUrl)} lockedNote={lockedNote} />}
         {m.peerTyping && (
           <div className="mt-2.5 flex items-end gap-2" aria-label={`${c.title} is typing`}>
-            <Avatar name={c.title} size={28} />
+            <Avatar name={c.title} size={28} src={mediaUrl(c.avatarUrl)} />
             <span className="flex gap-1 rounded-[18px] bg-background px-3.5 py-3">
               {[0, 150, 300].map((d) => <span key={d} style={{ animationDelay: `${d}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-muted motion-reduce:animate-none" />)}
             </span>

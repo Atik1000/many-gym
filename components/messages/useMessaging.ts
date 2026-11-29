@@ -40,7 +40,7 @@ import { backupStatus, changeBackupCode, messageHistory, restoreBackup, saveBack
 import { createIndexer, searchMessages, tokensForMessage, tokensForQuery, wordsOf } from "@/lib/api/message-search";
 import { MessagingSocket, type ServerEvent, type SocketStatus, type WireMessage } from "@/lib/api/messaging-socket";
 
-export type Conversation = { id: string; title: string; sub: string; unread: number; targetUserId?: string; targetGymId?: string };
+export type Conversation = { id: string; title: string; sub: string; unread: number; avatarUrl?: string; lastAt?: string; targetUserId?: string; targetGymId?: string };
 export type Scope = "personal" | "gym";
 export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean };
 /** One chat in the message-text search results, with the matched messages decrypted for the snippet. */
@@ -60,7 +60,11 @@ function toConversation(raw: unknown, meId: string): Conversation {
       str(op.name) || fullNameOf(op) || str(o.title ?? o.name) || str(other.user_full_name) || fullNameOf(other) ||
       str(other.display_name ?? other.name ?? other.gym_name ?? op.email ?? other.user_email ?? other.email) ||
       "Conversation",
-    sub: str(o.conversation_type ?? other.participant_type ?? "").replace(/_/g, " "),
+    // The server can't read messages, so its preview is a fixed "🔒 Encrypted Message" unless it is
+    // something it does know (a reply to a moment). Only the second kind says anything.
+    sub: /encrypted message/i.test(str(o.last_message_preview)) ? "" : str(o.last_message_preview),
+    avatarUrl: str(op.avatar_url ?? op.profile_picture_url ?? other.avatar_url ?? other.profile_picture_url) || undefined,
+    lastAt: str(o.last_message_at) || undefined,
     unread: Number(o.unread_count ?? other.unread_count ?? 0) || 0,
     targetUserId: str(op.user_id ?? (op.type === "user" ? op.id : undefined) ?? other.user_id) || undefined,
     targetGymId: str((op.type === "gym" ? op.id : undefined) ?? other.gym_id) || undefined,
