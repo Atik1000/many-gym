@@ -13,7 +13,7 @@ import { Composer, type PostDraft } from "@/components/studio/Feed";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { posts as postsApi } from "@/lib/api/adapters";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, mediaUrl } from "@/lib/api/http";
 import type { Post } from "@/lib/posts";
 import Stories from "@/components/studio/Stories";
 import { useAuth } from "@/components/AuthProvider";
@@ -21,7 +21,7 @@ import { FEED_TABS, type FeedType } from "@/lib/api/feed";
 import { btnGhost, btnPrimary, card } from "@/lib/ui";
 
 export default function PersonalFeed() {
-  const { user } = useAuth();
+  const { user, me } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState<FeedType>("all");
   // Composer: `null` closed; `editing` null for a new post.
@@ -70,7 +70,7 @@ export default function PersonalFeed() {
 
       {user && (
         <section className={`${card} grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4`} aria-label="Create a post">
-          <Avatar name={user.name || "You"} size={44} />
+          <Avatar name={user.name || "You"} size={44} src={mediaUrl(me?.avatarUrl)} />
           <div className="flex flex-col gap-2.5">
             <button type="button" onClick={() => open()} className="w-full rounded-[10px] border border-line bg-background px-3.5 py-3 text-left text-muted hover:border-primary/40">
               What&apos;s on your mind{user.name ? `, ${user.name.split(" ")[0]}` : ""}?

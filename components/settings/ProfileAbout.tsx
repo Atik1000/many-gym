@@ -13,12 +13,13 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { LuExternalLink, LuGraduationCap, LuLink2, LuPencil, LuPlus, LuSave, LuTrash2, LuX } from "react-icons/lu";
+import { LuCamera, LuExternalLink, LuGraduationCap, LuLink2, LuPencil, LuPlus, LuSave, LuTrash2, LuX } from "react-icons/lu";
 import { useAuth } from "@/components/AuthProvider";
 import { MotionButton } from "@/components/ui/Motion";
-import { ConfirmModal, Pill, Select } from "@/components/ui/parts";
+import { Avatar, ConfirmModal, Pill, Select } from "@/components/ui/parts";
+import PhotoControl from "@/components/users/PhotoControl";
 import { useToast } from "@/components/ui/Toast";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, mediaUrl } from "@/lib/api/http";
 import * as profile from "@/lib/api/profile";
 import { fmtDate, today } from "@/lib/dates";
 import { btnGhost, btnPrimary, card, errorText, hint, input, label } from "@/lib/ui";
@@ -466,6 +467,54 @@ function Contact({ about, links, onLinks }: { about: profile.About; links: profi
 
 // ================================================================ the tab
 
+// ================================================================ photos
+
+/** Profile picture and cover photo — `/users/profile/media/`. Each change saves straight away. */
+function Photos({ about, onChange }: { about: profile.About; onChange: (m: profile.ProfileMedia) => void }) {
+  const toast = useToast();
+  const { refresh } = useAuth();
+  const name = `${about.first_name} ${about.last_name}`.trim() || "You";
+  const cover = mediaUrl(about.cover_photo_url);
+  const NAME: Record<profile.PhotoKind, string> = { avatar: "Profile picture", cover_photo: "Cover photo" };
+  const act = (kind: profile.PhotoKind, job: () => Promise<profile.ProfileMedia>, done: string) => async () => {
+    try {
+      onChange(await job());
+      if (kind === "avatar") refresh();
+      toast(`${NAME[kind]} ${done}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : `Couldn't update your ${NAME[kind].toLowerCase()}.`);
+    }
+  };
+  const upload = (kind: profile.PhotoKind) => (f: File) => act(kind, () => profile.uploadPhoto(kind, f), "updated")();
+  const remove = (kind: profile.PhotoKind) => act(kind, () => profile.removePhoto(kind), "removed");
+  const btn = `${btnGhost} disabled:opacity-60`;
+  return (
+    <section className={`${card} p-6`}>
+      <h2 className="text-lg font-bold">Photos</h2>
+      <p className={hint}>JPG, PNG, WebP, HEIC and other image formats, up to 10 MB each.</p>
+      <div className="mt-4 grid gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Avatar name={name} size={72} src={mediaUrl(about.avatar_url)} />
+          <div className="min-w-0 flex-1"><b className="block">Profile picture</b><span className="text-[13px] text-muted">Shown on your profile, posts and messages.</span></div>
+          <PhotoControl what="profile picture" has={!!about.avatar_url} onFile={upload("avatar")} onRemove={remove("avatar")} className={btn}>
+            <LuCamera size={17} />{about.avatar_url ? "Change" : "Add photo"}
+          </PhotoControl>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="h-[72px] w-[128px] shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-primary-50 to-background">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {cover && <img src={cover} alt="" className="h-full w-full object-cover" />}
+          </div>
+          <div className="min-w-0 flex-1"><b className="block">Cover photo</b><span className="text-[13px] text-muted">The wide banner across the top of your profile.</span></div>
+          <PhotoControl what="cover photo" has={!!cover} onFile={upload("cover_photo")} onRemove={remove("cover_photo")} className={btn}>
+            <LuCamera size={17} />{cover ? "Change" : "Add cover"}
+          </PhotoControl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function ProfileAbout() {
   const { user } = useAuth();
   const [about, setAbout] = useState<profile.About | null>(null);
@@ -513,6 +562,7 @@ export default function ProfileAbout() {
         </div>
         {viewId && <Link href={`/users/${viewId}`} className={btnGhost}><LuExternalLink size={17} />View my profile</Link>}
       </section>
+      <Photos about={about} onChange={(m) => setAbout((a) => (a ? { ...a, ...m } : a))} />
       <Personal about={about} onSaved={saved} />
       <Details about={about} onSaved={saved} />
       <Hobbies about={about} onSaved={saved} />

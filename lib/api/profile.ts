@@ -5,6 +5,8 @@
  * `GET /users/{user_id}/profile/about/` for anyone else, and the two sub-collections that have their own
  * routes: `/users/profile/about/educations/` and `/users/profile/about/social-links/`.
  *
+ * The profile picture and cover photo have their own route, `/users/profile/media/`.
+ *
  * Hand-written on purpose: these operations are served by the live API but are newer than the committed
  * OpenAPI document that `endpoints.ts` is generated from and checked against, so they call `request()` directly.
  *
@@ -79,6 +81,7 @@ export interface About {
   first_name: string;
   last_name: string;
   avatar_url: string | null;
+  cover_photo_url: string | null;
   is_private: boolean;
   personal_details: PersonalDetails;
   education_list: Education[];
@@ -119,6 +122,7 @@ function normalise(raw: unknown): About {
     first_name: String(o.first_name ?? ""),
     last_name: String(o.last_name ?? ""),
     avatar_url: text(o.avatar_url),
+    cover_photo_url: text(o.cover_photo_url),
     is_private: o.is_private === true,
     personal_details: {
       current_address: text(personal.current_address),
@@ -150,6 +154,50 @@ export const patchMyAbout = async (patch: AboutPatch) => normalise(await request
  */
 export const userAbout = async (userId: string, signal?: AbortSignal) =>
   normalise(await request<unknown>("GET", `/api/v1/users/${enc(userId)}/profile/about/`, { signal }));
+
+// ---------------------------------------------------------------- profile picture & cover photo
+
+/**
+ * `/users/profile/media/`: the person's own profile picture and cover photo. Files are sent as multipart; the
+ * server fixes EXIF rotation and stores WebP (picture up to 400×400, cover up to 1920×1080).
+ */
+const MEDIA = "/api/v1/users/profile/media/";
+
+/** Both photos are limited to 10 MB; checked here so a big file fails before it uploads. */
+export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,image/bmp,image/tiff";
+
+export interface ProfileMedia {
+  avatar_url: string | null;
+  cover_photo_url: string | null;
+}
+export type PhotoKind = "avatar" | "cover_photo";
+
+const mediaOf = (raw: unknown): ProfileMedia => {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+  return { avatar_url: text(o.avatar_url) ?? text(o.profile_picture_url), cover_photo_url: text(o.cover_photo_url) };
+};
+
+function photoProblem(file: File): string | null {
+  // HEIC files often arrive with no MIME type, so fall back to the extension.
+  const image = file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|bmp|gif|tiff?|jfif|avif)$/i.test(file.name);
+  if (!image) return "Choose an image file.";
+  if (file.size > PHOTO_MAX_BYTES) return "That photo is over 10 MB.";
+  return null;
+}
+
+/** `PATCH /users/profile/media/` with one file; the response is both photos as they now stand. */
+export async function uploadPhoto(kind: PhotoKind, file: File): Promise<ProfileMedia> {
+  const problem = photoProblem(file);
+  if (problem) throw new Error(problem);
+  const form = new FormData();
+  form.append(kind, file);
+  return mediaOf(await request<unknown>("PATCH", MEDIA, { form }));
+}
+
+/** `DELETE /users/profile/media/?type=…` clears one photo and returns both as they now stand. */
+export const removePhoto = async (kind: PhotoKind) => mediaOf(await request<unknown>("DELETE", MEDIA, { query: { type: kind } }));
 
 // ---------------------------------------------------------------- education
 

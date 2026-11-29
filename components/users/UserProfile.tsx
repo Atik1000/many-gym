@@ -11,19 +11,23 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { LuArrowLeft, LuCake, LuExternalLink, LuGraduationCap, LuHouse, LuLock, LuMail, LuMapPin, LuMessageSquare, LuPencil, LuPhone, LuQuote, LuUser, LuUserX } from "react-icons/lu";
+import { LuArrowLeft, LuCake, LuCamera, LuImage, LuExternalLink, LuGraduationCap, LuHouse, LuLock, LuMail, LuMapPin, LuMessageSquare, LuPencil, LuPhone, LuQuote, LuUser, LuUserX } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { useAuth } from "@/components/AuthProvider";
+import { Composer, type PostDraft } from "@/components/studio/Feed";
 import { PostCard } from "@/components/studio/PostCard";
 import { MotionButton } from "@/components/ui/Motion";
 import { Avatar, EmptyState, Pill } from "@/components/ui/parts";
+import { useToast } from "@/components/ui/Toast";
+import { posts as postsApi } from "@/lib/api/adapters";
 import { ApiError, mediaUrl } from "@/lib/api/http";
 import * as profile from "@/lib/api/profile";
 import * as social from "@/lib/api/social";
 import { fmtDate } from "@/lib/dates";
 import type { Post } from "@/lib/posts";
-import { btnGhost, card } from "@/lib/ui";
+import { btnGhost, btnPrimary, card } from "@/lib/ui";
 import FollowButton from "./FollowButton";
+import PhotoControl from "./PhotoControl";
 
 type Problem = { icon: IconType; title: string; hint: string };
 
@@ -44,7 +48,8 @@ const Row = ({ icon: Icon, label, children }: { icon: IconType; label: string; c
 
 export default function UserProfile() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, me, refresh } = useAuth();
+  const toast = useToast();
   const [about, setAbout] = useState<profile.About | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -54,6 +59,9 @@ export default function UserProfile() {
   const [followState, setFollowState] = useState<social.FollowState>("none");
   const [requestId, setRequestId] = useState<string | undefined>(undefined);
   const mine = !!user && user.id === id;
+  // A post goes wherever the token points: in a gym's context it would land on the gym's wall, not here.
+  const canPost = mine && !me?.gymId;
+  const [composing, setComposing] = useState<number | null>(null);
   const meId = user?.id ?? "";
 
   // Followers / following, kept current: re-read when a follow is made here or someone follows this account.
@@ -132,6 +140,29 @@ export default function UserProfile() {
     }
   };
 
+  const PHOTO_NAME: Record<profile.PhotoKind, string> = { avatar: "Profile picture", cover_photo: "Cover photo" };
+  /** Uploads or removes one photo, then shows both as the server now has them. */
+  const photo = (kind: profile.PhotoKind, job: () => Promise<profile.ProfileMedia>, done: string) => async () => {
+    try {
+      const m = await job();
+      setAbout((a) => (a ? { ...a, ...m } : a));
+      if (kind === "avatar") refresh(); // the topbar and composer read the picture from the signed-in profile
+      toast(`${PHOTO_NAME[kind]} ${done}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : `Couldn't update your ${PHOTO_NAME[kind].toLowerCase()}.`);
+    }
+  };
+  const upload = (kind: profile.PhotoKind) => (f: File) => photo(kind, () => profile.uploadPhoto(kind, f), "updated")();
+  const remove = (kind: profile.PhotoKind) => photo(kind, () => profile.removePhoto(kind), "removed");
+  /** `POST /posts/` under the personal token, so it is posted as this person; shown at the top straight away. */
+  const publish = async (d: PostDraft) => {
+    const draft: Post = { id: "", ...d, pinned: false, createdAt: new Date().toISOString(), likes: 0, likedBy: [], comments: [] };
+    const saved = await postsApi.create(draft);
+    setPosts((l) => [saved, ...(l ?? [])]);
+    setComposing(null);
+    toast("Post published");
+  };
+
   if (problem) {
     return (
       <div className="mx-auto max-w-[760px]">
@@ -149,6 +180,7 @@ export default function UserProfile() {
   if (!about) return <div className={`${card} mx-auto h-[400px] max-w-[760px] animate-pulse`} />;
 
   const name = `${about.first_name} ${about.last_name}`.trim() || "manygym member";
+  const cover = mediaUrl(about.cover_photo_url);
   const p = about.personal_details;
   const d = about.details_about_you;
   const c = about.contact_info;
@@ -161,9 +193,32 @@ export default function UserProfile() {
 
   return (
     <div className="mx-auto grid max-w-[760px] gap-5">
-      <section className={`${card} flex flex-wrap items-center gap-4 p-6`}>
-        <Avatar name={name} size={84} src={mediaUrl(about.avatar_url)} />
-        <div className="min-w-0 flex-1">
+      <section className={card}>
+        <div className="relative h-[180px] rounded-t-[inherit] bg-gradient-to-br from-primary-50 to-background sm:h-[220px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {cover && <img src={cover} alt="" className="h-full w-full rounded-t-[inherit] object-cover" />}
+          {mine && (
+            <span className="absolute right-3 top-3">
+            <PhotoControl what="cover photo" has={!!cover} onFile={upload("cover_photo")} onRemove={remove("cover_photo")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-black/75 disabled:opacity-70">
+              <LuCamera size={15} />{cover ? "Change cover" : "Add cover"}
+            </PhotoControl>
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-end gap-4 px-6 pb-6">
+        <div className="relative -mt-12 shrink-0 rounded-full border-4 border-surface bg-surface">
+          <Avatar name={name} size={108} src={mediaUrl(about.avatar_url)} />
+          {mine && (
+            <span className="absolute bottom-0.5 right-0.5">
+            <PhotoControl what="profile picture" has={!!about.avatar_url} onFile={upload("avatar")} onRemove={remove("avatar")}
+              className="grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-muted shadow hover:text-primary disabled:opacity-70">
+              <LuCamera size={15} />
+            </PhotoControl>
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 pt-3">
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold"><span className="truncate">{name}</span>{about.is_private && <Pill tone="gray"><LuLock size={12} className="mr-1 inline" />Private</Pill>}</h1>
           {counts && (counts.followers !== null || counts.following !== null) && (
             <p className="mt-1 flex flex-wrap gap-x-4 text-[15px] text-muted" aria-live="polite">
@@ -181,6 +236,7 @@ export default function UserProfile() {
               <FollowButton key={followState} userId={about.user_id || id} name={name} initial={followState} requestId={requestId} onState={setFollowState} />
             </span>
           )}
+        </div>
       </section>
 
       {d.favourite_quote && (
@@ -247,9 +303,25 @@ export default function UserProfile() {
 
       <section>
         <h2 className="px-1 text-lg font-bold">Posts</h2>
+        {canPost && (
+          <div className={`${card} mt-4 grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4`} aria-label="Create a post">
+            <Avatar name={name} size={44} src={mediaUrl(about.avatar_url)} />
+            <div className="flex flex-col gap-2.5">
+              <button type="button" onClick={() => setComposing(Date.now())} className="w-full rounded-[10px] border border-line bg-background px-3.5 py-3 text-left text-muted hover:border-primary/40">
+                What&apos;s on your mind, {about.first_name || "there"}?
+              </button>
+              <div className="flex justify-between gap-2.5">
+                <button type="button" className={btnGhost} onClick={() => setComposing(Date.now())}><LuImage size={17} />Photo / Video</button>
+                <button type="button" className={btnPrimary} onClick={() => setComposing(Date.now())}>Create post</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {mine && !canPost && <p className={`${card} mt-4 p-4 text-muted`}>You&apos;re signed in as a gym right now. Switch to your own profile from the account menu to post here.</p>}
         {posts === null && <div className={`${card} mt-4 h-40 animate-pulse`} />}
         {posts?.length === 0 && <div className={`${card} mt-4 p-8 text-center text-muted`}>No posts to show.</div>}
         {posts?.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => (list ?? []).map((x) => (x.id === next.id ? next : x)))} />)}
+        {composing !== null && <Composer key={composing} editing={null} onClose={() => setComposing(null)} onSave={publish} />}
         {hasMore && <div className="mt-4 text-center"><MotionButton className={btnGhost} disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Loading…" : "Show more posts"}</MotionButton></div>}
       </section>
     </div>

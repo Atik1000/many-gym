@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { resetDemoData, useGym } from "@/lib/api";
 import { enterPersonal, switchAccount } from "@/lib/auth";
+import { mediaUrl } from "@/lib/api/http";
 import type { IconType } from "react-icons";
 import { LuArrowLeft, LuBuilding2, LuCheck, LuChevronRight, LuLogOut, LuMenu, LuRefreshCw, LuRotateCcw, LuSettings, LuUser, LuUserPlus, LuUsers } from "react-icons/lu";
 import GlobalSearch from "@/components/shell/GlobalSearch";
@@ -44,10 +45,11 @@ export default function Topbar() {
   // In a gym's context the token carries that gym; a member with no staff role is shown the personal app
   // already, and has nothing to switch out of.
   const inGym = !personal && !!me?.gymId;
+  const myPic = mediaUrl(me?.avatarUrl);
   const ownProfile = (size: number) => (
     <button role="menuitem" disabled={switching} onClick={() => void goPersonal()} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-background disabled:opacity-60">
       <span className="relative">
-        <Avatar name={user?.name || "You"} size={size} src="" />
+        <Avatar name={user?.name || "You"} size={size} src={myPic} />
         <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-surface text-muted"><LuUser size={11} /></span>
       </span>
       <span className="min-w-0"><b className="block truncate">{user?.name || "Your profile"}</b><span className="block truncate text-xs font-normal text-muted">{switching ? "Switching…" : "Switch to your own profile"}</span></span>
@@ -64,7 +66,7 @@ export default function Topbar() {
       <Notifications />
       <div className="relative">
         <button onClick={() => { setView("main"); setOpen((v) => !v); }} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} className="rounded-full ring-2 ring-transparent transition-shadow hover:ring-line">
-          {personal ? <Avatar name={user?.name || "You"} size={40} src="" /> : <GymAvatar url={gym?.overview.profileUrl} name={gymName} size={40} />}
+          {personal ? <Avatar name={user?.name || "You"} size={40} src={myPic} /> : <GymAvatar url={gym?.overview.profileUrl} name={gymName} size={40} />}
         </button>
         {open && (
           <>
@@ -75,7 +77,7 @@ export default function Topbar() {
                   <div className="rounded-xl p-1 shadow-[0_1px_6px_rgba(0,0,0,.12)]">
                     {personal ? (
                       <Link href={user ? `/users/${user.id}` : "/settings"} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-background">
-                        <Avatar name={user?.name || "You"} size={40} src="" />
+                        <Avatar name={user?.name || "You"} size={40} src={myPic} />
                         <span className="min-w-0"><b className="block truncate text-[15px]">{ready ? user?.name : "…"}</b><span className="block truncate text-xs text-muted">Personal account · View profile</span></span>
                       </Link>
                     ) : (

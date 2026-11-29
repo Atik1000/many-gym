@@ -51,6 +51,8 @@ export type Me = {
   userId: string;
   email: string;
   name: string;
+  /** The person's own profile picture (`user.profile.avatar_url`), or null for none. */
+  avatarUrl: string | null;
   gymId: string | null;
   gymName: string | null;
   /** Permission scopes from the gym-context token, e.g. "members:read". */
@@ -91,6 +93,7 @@ export async function loadMe(): Promise<Me | null> {
     userId: String(user.id ?? ""),
     email: String(user.email ?? ""),
     name: `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() || String(user.email ?? ""),
+    avatarUrl: user.profile?.avatar_url || null,
     gymId: tokens.gym_id,
     gymName: tokens.gym_name ?? active?.name ?? null,
     scopes: tokens.scopes ?? [],
