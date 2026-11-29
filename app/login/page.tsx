@@ -108,7 +108,7 @@ export default function LoginPage() {
         </div>
         {challenge ? (
           <form onSubmit={verify} className={`${card} p-7`}>
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuShieldCheck size={22} /></span>
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuShieldCheck size={22} /></span>
             <h1 className="text-xl font-bold">Enter your verification code</h1>
             <p className="mb-5 mt-1 text-muted">
               {challenge.destination
@@ -127,12 +127,12 @@ export default function LoginPage() {
             <div className="mt-5 border-t border-line pt-4">
               <p className="text-muted">
                 Didn&apos;t get it?{" "}
-                <button type="button" disabled={resending} onClick={() => void resend()} className="font-semibold text-primary disabled:opacity-50">{resending ? "Sending…" : "Resend code"}</button>
+                <button type="button" disabled={resending} onClick={() => void resend()} className="font-semibold text-primary-ink disabled:opacity-50">{resending ? "Sending…" : "Resend code"}</button>
               </p>
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
                 Or send it by:
                 {CHANNELS.map(([value, text]) => (
-                  <button key={value} type="button" disabled={resending} onClick={() => void resend(value)} className="font-semibold text-primary disabled:opacity-50">{text}</button>
+                  <button key={value} type="button" disabled={resending} onClick={() => void resend(value)} className="font-semibold text-primary-ink disabled:opacity-50">{text}</button>
                 ))}
               </p>
             </div>
@@ -146,7 +146,7 @@ export default function LoginPage() {
             <input id="email" type="email" autoComplete="username" required autoFocus className={input} value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} />
             <label htmlFor="password" className={`${label} mt-4`}>Password</label>
             <PasswordInput id="password" value={password} onChange={(v) => { setPassword(v); setError(""); }} />
-            <p className="mt-2 text-right"><Link href="/forgot" className="font-semibold text-primary">Forgot your password?</Link></p>
+            <p className="mt-2 text-right"><Link href="/forgot" className="font-semibold text-primary-ink">Forgot your password?</Link></p>
             {error && (
               <p role="alert" className={`${errorText} mt-3 text-[13px]`}>
                 {error}
@@ -163,7 +163,7 @@ export default function LoginPage() {
             )}
             <MotionButton type="submit" disabled={busy} className={`${btnPrimary} mt-5 w-full`}><LuLogIn size={17} />{busy ? "Signing in…" : "Sign in"}</MotionButton>
             <p className="mt-4 text-center text-muted">
-              New here? <Link href="/signup" className="font-semibold text-primary">Create an account</Link>
+              New here? <Link href="/signup" className="font-semibold text-primary-ink">Create an account</Link>
             </p>
           </form>
         )}

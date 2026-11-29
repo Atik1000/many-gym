@@ -18,7 +18,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
   <div className="mb-4"><div className="text-muted">{label}</div><div className="mt-0.5 text-[15px]">{children || <span className="text-muted">—</span>}</div></div>
 );
 const Chips = ({ items }: { items: string[] }) =>
-  items.length ? <div className="flex flex-wrap gap-2">{items.map((i) => <span key={i} className="rounded-full bg-primary-50 px-3.5 py-1.5 font-medium text-primary-600">{i}</span>)}</div> : <span className="text-muted">None selected</span>;
+  items.length ? <div className="flex flex-wrap gap-2">{items.map((i) => <span key={i} className="rounded-full bg-primary-50 px-3.5 py-1.5 font-medium text-primary-ink">{i}</span>)}</div> : <span className="text-muted">None selected</span>;
 
 export default function PlanDetail() {
   const { id } = useParams<{ id: string }>();

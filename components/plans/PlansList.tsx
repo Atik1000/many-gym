@@ -110,7 +110,7 @@ export default function PlansList() {
       <div className="mb-3 flex gap-1 border-b border-line px-2">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setStatus(t.id)}
-            className={`border-b-2 px-4 py-2.5 font-semibold ${status === t.id ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>
+            className={`border-b-2 px-4 py-2.5 font-semibold ${status === t.id ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}>
             {t.label} <span className="ml-1 text-xs opacity-70">{count(t.id)}</span>
           </button>
         ))}
@@ -132,7 +132,7 @@ export default function PlansList() {
             )}
             {pg.view.map((p) => (
               <tr key={p.id} className="border-b border-line last:border-0">
-                <td className="px-5 py-4"><Link href={`/plans/${p.id}`} className="text-base font-semibold text-primary-600 underline-offset-2 hover:underline">{p.name}</Link></td>
+                <td className="px-5 py-4"><Link href={`/plans/${p.id}`} className="text-base font-semibold text-primary-ink underline-offset-2 hover:underline">{p.name}</Link></td>
                 <td className="px-5 py-4"><TypeBadge type={p.type} /></td>
                 <td className="px-5 py-4"><b className="block text-base">{money(num(p.price))}</b><span className="text-muted">{durationLabel(p)}</span></td>
                 <td className="px-5 py-4">{p.schedule === "instalments" ? "Instalments" : "Full Payment"}</td>

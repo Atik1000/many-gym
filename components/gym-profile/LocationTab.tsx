@@ -114,7 +114,7 @@ function Form({ initial, onSave, onDiscard }: { initial: Loc; onSave: (l: Loc) =
         </div>
         <p className={hint}>
           The gym entrance&apos;s coordinates — people searching &ldquo;near me&rdquo; are matched by distance from this point. Only use the device&apos;s location while you are at the gym.
-          {previewable && <> <a href={mapsLink(lat, lon)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">Check this point on a map</a>.</>}
+          {previewable && <> <a href={mapsLink(lat, lon)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-ink hover:underline">Check this point on a map</a>.</>}
         </p>
       </div>
       <SaveBar dirty={dirty} alwaysDiscard onSave={save} onReset={onDiscard} />
@@ -132,7 +132,7 @@ function View({ l }: { l: Loc }) {
       <Field label="Country">{l.country}</Field>
       <Field label="Map position">
         {set ? (
-          <a href={mapsLink(l.pin.y, l.pin.x)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline">
+          <a href={mapsLink(l.pin.y, l.pin.x)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary-ink hover:underline">
             {l.pin.y}, {l.pin.x}<LuExternalLink size={15} /><span className="sr-only">Open in maps (new tab)</span>
           </a>
         ) : "Not set — the gym won't appear in “near me” searches"}

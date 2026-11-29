@@ -190,7 +190,7 @@ export default function SearchResults() {
             const n = counts ? t.count(counts) : null;
             return (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => tab !== t.key && goTab(t.key)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-foreground"}`}>
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-surface text-primary-ink shadow-sm" : "text-muted hover:text-foreground"}`}>
                 {t.label}
                 {n !== null && hasCriteria && <span className={`rounded-full px-1.5 text-xs ${tab === t.key ? "bg-primary-50" : "bg-surface"}`}>{n}</span>}
               </button>
@@ -215,7 +215,7 @@ export default function SearchResults() {
             </Select>
             <div className="flex gap-2">
               <button type="button" onClick={() => void nearMe()} disabled={locating} aria-pressed={!!coords}
-                className={`${btnGhost} flex-1 justify-center ${coords ? "!border-primary/40 !bg-primary-50 !text-primary" : ""}`}>
+                className={`${btnGhost} flex-1 justify-center ${coords ? "!border-primary/40 !bg-primary-50 !text-primary-ink" : ""}`}>
                 <LuLocateFixed size={16} />{locating ? "Locating…" : "Near me"}
               </button>
               {coords && (
@@ -252,7 +252,7 @@ export default function SearchResults() {
         ) : error ? (
           <div role="alert" className={`${card} p-6 text-center`}>
             <p className="text-bad">{error}</p>
-            <button className="mt-2 font-semibold text-primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+            <button className="mt-2 font-semibold text-primary-ink" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           </div>
         ) : !shown ? (
           <Skeleton />
@@ -302,7 +302,7 @@ function AllResults({ data, termLabel, onTab, onFollowGym }: { data: SearchOverv
   const head = (title: string, n: number, t: Tab) => (
     <div className="mb-3 flex items-center justify-between gap-3">
       <h2 className="text-lg font-bold">{title} <span className="font-semibold text-muted">· {n}</span></h2>
-      {n > 0 && <button onClick={() => onTab(t)} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">See all<LuArrowRight size={16} /></button>}
+      {n > 0 && <button onClick={() => onTab(t)} className="inline-flex items-center gap-1 font-semibold text-primary-ink hover:underline">See all<LuArrowRight size={16} /></button>}
     </div>
   );
   return (

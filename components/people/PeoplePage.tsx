@@ -64,7 +64,7 @@ export default function PeoplePage() {
       <div className={card}>
         <div className="flex items-center gap-1 border-b border-line px-3">
           {(["people", "roles"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`border-b-2 px-5 py-3.5 font-semibold capitalize ${tab === t ? "border-primary text-primary" : "border-transparent text-muted"}`}>{t}</button>
+            <button key={t} onClick={() => setTab(t)} className={`border-b-2 px-5 py-3.5 font-semibold capitalize ${tab === t ? "border-primary text-primary-ink" : "border-transparent text-muted"}`}>{t}</button>
           ))}
           {tab === "people" && can("Invite/add people") && <MotionButton className={`${btnPrimary} my-2 ml-auto`} onClick={() => setInviting(true)}><Plus size={18} />Add Person</MotionButton>}
         </div>
@@ -92,7 +92,7 @@ export default function PeoplePage() {
                         <td className="px-4">
                           {/* No endpoint redeems a staff invitation, so an admin grants access directly. */}
                           {p.status !== "active" && (can("Edit people")
-                            ? <button className="mr-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-primary hover:bg-primary-50 disabled:opacity-50" disabled={activating === p.id} onClick={() => void activate(p)}><LuUserCheck size={15} />{activating === p.id ? "Activating…" : p.status === "invited" ? "Activate" : "Reactivate"}</button>
+                            ? <button className="mr-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-primary-ink hover:bg-primary-50 disabled:opacity-50" disabled={activating === p.id} onClick={() => void activate(p)}><LuUserCheck size={15} />{activating === p.id ? "Activating…" : p.status === "invited" ? "Activate" : "Reactivate"}</button>
                             : <span className="mr-2 text-[13px] text-muted">{p.status === "invited" ? "Waiting for an admin to activate" : "Access switched off"}</span>)}
                           {(can("Edit people") || can("Remove people")) && <span className="relative inline-block">
                             <button aria-label={`Actions for ${displayName(p)}`} onClick={() => setMenu(menu === p.id ? null : p.id)} className="rounded-lg p-1.5 text-muted hover:bg-background"><MoreHorizontal size={18} /></button>

@@ -227,7 +227,7 @@ export default function ActivityLog() {
             <div className="mt-2 flex flex-wrap gap-2">
               {busiest.map(([value, count]) => (
                 <button key={value} onClick={() => set({ category: filters.category === value ? "" : value })} aria-pressed={filters.category === value}
-                  className={`rounded-full px-3 py-1 text-[13px] font-semibold ${filters.category === value ? "bg-primary text-white" : "bg-background hover:bg-line"}`}>
+                  className={`rounded-full px-3 py-1 text-[13px] font-semibold ${filters.category === value ? "bg-primary text-on-primary" : "bg-background hover:bg-line"}`}>
                   {categoryLabel(value)} <span className="opacity-70">{count.toLocaleString()}</span>
                 </button>
               ))}
@@ -256,14 +256,14 @@ export default function ActivityLog() {
 
         <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
           {filters.actorId && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 py-1 pl-3 pr-1.5 text-[13px] font-semibold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 py-1 pl-3 pr-1.5 text-[13px] font-semibold text-primary-ink">
               <LuUserRound size={14} />{actorName || "One admin"}
               <button aria-label="Show every admin" onClick={() => { set({ actorId: "" }); setActorName(""); }} className="grid h-5 w-5 place-items-center rounded-full hover:bg-primary/15"><LuX size={13} /></button>
             </span>
           )}
           {dateError ? <span role="alert" className="text-[13px] text-bad">{dateError}</span>
             : <span className="text-[13px] text-muted">{data && !loading ? `${data.total.toLocaleString()} entr${data.total === 1 ? "y" : "ies"}${filtered ? " match" : ""}` : " "}</span>}
-          {filtered && <button onClick={reset} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary"><LuRotateCcw size={14} />Clear filters</button>}
+          {filtered && <button onClick={reset} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-ink"><LuRotateCcw size={14} />Clear filters</button>}
           <span className="ml-auto flex items-center gap-2">
             <Select aria-label="Export format" className="!w-auto" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
               <option value="csv">CSV</option><option value="json">JSON</option>
@@ -287,7 +287,7 @@ export default function ActivityLog() {
               {error && (
                 <tr><td colSpan={5} className="p-10 text-center text-muted">
                   <p>{error}</p>
-                  <button className="mt-2 font-semibold text-primary" onClick={() => void load()}>Try again</button>
+                  <button className="mt-2 font-semibold text-primary-ink" onClick={() => void load()}>Try again</button>
                 </td></tr>
               )}
               {!error && !loading && data?.logs.length === 0 && (
@@ -338,7 +338,7 @@ export default function ActivityLog() {
               <Avatar name={open.admin.name} size={44} src={open.admin.avatarUrl} />
               <span className="min-w-0 flex-1"><b className="block truncate">{open.admin.name}</b>{open.admin.email && <span className="block truncate text-muted">{open.admin.email}</span>}</span>
               {open.admin.id && filters.actorId !== open.admin.id && (
-                <button className="text-[13px] font-semibold text-primary" onClick={() => { set({ actorId: open.admin.id }); setActorName(open.admin.name); setOpen(null); }}>
+                <button className="text-[13px] font-semibold text-primary-ink" onClick={() => { set({ actorId: open.admin.id }); setActorName(open.admin.name); setOpen(null); }}>
                   Show only their actions
                 </button>
               )}

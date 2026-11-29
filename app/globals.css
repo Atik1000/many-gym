@@ -1,14 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7fb;
-  --foreground: #14142b;
+  /* Brand palette: primary #9fe870 (50%), secondary #d4f2c2 (30%), extra #454745 (10%); dark and light text. */
+  --background: #f5f7f3;
+  --foreground: #121612;
   --surface: #ffffff;
-  --muted: #6b6f85;
-  --line: #e6e8f0;
-  --primary: #5b3df5;
-  --primary-600: #4a2fd9;
-  --primary-50: #efecff;
+  --muted: #454745;
+  --line: #e3e8df;
+  --primary: #9fe870;
+  --primary-600: #86d356;
+  --primary-50: #d4f2c2;
+  /* text and icons on a primary fill: the green is light, so they're dark */
+  --on-primary: #121612;
+  /* the primary as text (links, active labels): #9fe870 is too light to read on white, so a deeper green */
+  --primary-ink: #2f6d12;
   --ok: #138a4b;
   --ok-bg: #e3f7ec;
   --warn: #b86a00;
@@ -23,14 +28,16 @@
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0f1017;
-  --foreground: #ecedf5;
-  --surface: #191b26;
-  --muted: #9a9eb5;
-  --line: #2b2e3f;
-  --primary: #8f7bff;
-  --primary-600: #a595ff;
-  --primary-50: #262148;
+  --background: #0f110f;
+  --foreground: #f1f4ef;
+  --surface: #191b19;
+  --muted: #a3a8a1;
+  --line: #2c302b;
+  --primary: #9fe870;
+  --primary-600: #b4ef8d;
+  --primary-50: #22331a;
+  --on-primary: #121612;
+  --primary-ink: #9fe870;
   --ok: #4fd08c;
   --ok-bg: #12301f;
   --warn: #f0b060;
@@ -53,6 +60,8 @@
   --color-primary: var(--primary);
   --color-primary-600: var(--primary-600);
   --color-primary-50: var(--primary-50);
+  --color-on-primary: var(--on-primary);
+  --color-primary-ink: var(--primary-ink);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
   --color-warn: var(--warn);

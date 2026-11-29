@@ -129,7 +129,7 @@ export default function EnquiriesPage() {
     <div className="mt-2 flex gap-2">
       <input aria-label="New note" className={input} placeholder="Add a note…" value={newNote} onChange={(e) => setNewNote(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void addNote())} />
-      <button type="button" className="whitespace-nowrap font-semibold text-primary disabled:opacity-40" disabled={!newNote.trim() || busy} onClick={() => void addNote()}>+ Add Note</button>
+      <button type="button" className="whitespace-nowrap font-semibold text-primary-ink disabled:opacity-40" disabled={!newNote.trim() || busy} onClick={() => void addNote()}>+ Add Note</button>
     </div>
   );
 
@@ -139,7 +139,7 @@ export default function EnquiriesPage() {
         <div className="p-4">
           <div className="mb-4 flex flex-wrap gap-2">
             {(["all", ...ENQUIRY_STATUSES] as const).map((s) => (
-              <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`rounded-full px-4 py-2 font-semibold ${status === s ? "bg-primary text-white" : "bg-background hover:bg-line"}`}>
+              <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`rounded-full px-4 py-2 font-semibold ${status === s ? "bg-primary text-on-primary" : "bg-background hover:bg-line"}`}>
                 {s === "all" ? "All" : STATUS_LABEL[s]} <span className={`ml-1 rounded-full px-2 text-xs ${status === s ? "bg-white/25" : "bg-white"}`}>{count(s)}</span>
               </button>
             ))}

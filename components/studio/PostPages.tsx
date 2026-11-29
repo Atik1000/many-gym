@@ -66,7 +66,7 @@ function useRoutePost(account: string, postId: string) {
 const NotFound = () => (
   <div className={`${card} p-10`}><EmptyState icon={LuLink2} title="This link doesn't match a post" hint="The post may have been deleted, or the account in the link is different." /></div>
 );
-const Back = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="mb-3 inline-flex items-center gap-1.5 font-semibold text-primary"><LuArrowLeft size={16} />{children}</Link>;
+const Back = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="mb-3 inline-flex items-center gap-1.5 font-semibold text-primary-ink"><LuArrowLeft size={16} />{children}</Link>;
 
 export function PostView({ account, postId }: { account: string; postId: string }) {
   const { post, ok, ready, setPosts } = useRoutePost(account, postId);
@@ -146,7 +146,7 @@ function VideoThumbnail({ postId, mediaId }: { postId: string; mediaId: string }
   };
 
   return (
-    <label className="mt-3 inline-flex cursor-pointer items-center gap-2 font-semibold text-primary">
+    <label className="mt-3 inline-flex cursor-pointer items-center gap-2 font-semibold text-primary-ink">
       <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={pick} />
       <LuImagePlus size={16} />{busy ? "Uploading…" : "Set a custom thumbnail"}
     </label>

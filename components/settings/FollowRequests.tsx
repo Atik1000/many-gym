@@ -64,14 +64,14 @@ export default function FollowRequests() {
     <div id="follow-requests" className="mt-5 border-t border-line pt-4">
       <h3 className="flex items-center gap-2 font-bold">
         <LuUserPlus size={17} />Follow requests
-        {!!requests?.length && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-white">{requests.length}</span>}
+        {!!requests?.length && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-on-primary">{requests.length}</span>}
       </h3>
       <p className={hint}>People who asked to follow you. They only see follower-only posts once you confirm.</p>
 
       {requests === null ? (
         <div className="mt-3 h-16 animate-pulse rounded-xl bg-background" />
       ) : failed ? (
-        <p className="mt-3 text-muted">Couldn&apos;t load follow requests. <button className="font-semibold text-primary" onClick={() => void load()}>Try again</button></p>
+        <p className="mt-3 text-muted">Couldn&apos;t load follow requests. <button className="font-semibold text-primary-ink" onClick={() => void load()}>Try again</button></p>
       ) : requests.length === 0 ? (
         <p className="mt-3 text-muted">No pending requests.</p>
       ) : (

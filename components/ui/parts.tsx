@@ -27,7 +27,7 @@ export function Avatar({ name, size = 40, src }: { name: string; size?: number; 
 }
 
 export function Pill({ children, tone = "gray" }: { children: React.ReactNode; tone?: "gray" | "green" | "amber" | "red" | "blue" | "purple" }) {
-  const t = { gray: "bg-background text-muted", green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", red: "bg-bad-bg text-bad", blue: "bg-[#e4edff] text-[#2563eb]", purple: "bg-primary-50 text-primary" }[tone];
+  const t = { gray: "bg-background text-muted", green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", red: "bg-bad-bg text-bad", blue: "bg-[#e4edff] text-[#2563eb]", purple: "bg-primary-50 text-primary-ink" }[tone];
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-semibold ${t}`}>{children}</span>;
 }
 
@@ -49,7 +49,7 @@ export function MultiSelect({ value, options, onChange, placeholder = "Select…
         className="flex min-h-[42px] cursor-pointer flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 focus:border-primary focus:outline-none">
         {value.length === 0 && <span className="px-1 text-muted">{placeholder}</span>}
         {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-0.5 text-[13px] font-medium text-primary">
+          <span key={v} className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-0.5 text-[13px] font-medium text-primary-ink">
             {v}<button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); toggle(v); }}><X size={13} /></button>
           </span>
         ))}
@@ -79,7 +79,7 @@ export function ConfirmModal({ open, title, body, confirmLabel = "Delete", dange
   return (
     <Modal open={open} title={title} onClose={onClose} footer={<>
       <MotionButton className={btnGhost} onClick={onClose}><LuX size={17} />Cancel</MotionButton>
-      <button className={`rounded-[10px] px-4 py-2 font-semibold text-white ${danger ? "bg-bad" : "bg-primary"}`} onClick={onConfirm}>{confirmLabel}</button>
+      <button className={`rounded-[10px] px-4 py-2 font-semibold ${danger ? "bg-bad text-white" : "bg-primary text-on-primary"}`} onClick={onConfirm}>{confirmLabel}</button>
     </>}>
       <div>{body}</div>
     </Modal>
@@ -111,8 +111,8 @@ export function Pagination({ page, pages, onPage, total, size, shown, noun = "re
           {nums.map((n, i) => (
             <span key={n} className="flex items-center gap-1">
               {i > 0 && n - nums[i - 1] > 1 && <span className="px-1">…</span>}
-              <motion.button whileTap={{ scale: 0.92 }} aria-current={n === page ? "page" : undefined} onClick={() => onPage(n)} className={`${base} ${n === page ? "text-white" : "text-foreground hover:bg-background"}`}>
-                {n === page && <motion.span layoutId={`pg-${id}`} className="absolute inset-0 rounded-[10px] bg-primary shadow-[0_4px_10px_-2px_rgba(91,63,245,.5)]" transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
+              <motion.button whileTap={{ scale: 0.92 }} aria-current={n === page ? "page" : undefined} onClick={() => onPage(n)} className={`${base} ${n === page ? "text-on-primary" : "text-foreground hover:bg-background"}`}>
+                {n === page && <motion.span layoutId={`pg-${id}`} className="absolute inset-0 rounded-[10px] bg-primary shadow-[0_4px_10px_-2px_rgba(74,140,40,.5)]" transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
                 <span className="relative">{n}</span>
               </motion.button>
             </span>
@@ -130,7 +130,7 @@ export const Select = ({ className = "", ...p }: React.SelectHTMLAttributes<HTML
 export function EmptyState({ icon: Icon, title, hint }: { icon: IconType; title: string; hint?: string }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto flex max-w-sm flex-col items-center gap-2 py-4">
-      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary-50 text-primary"><Icon size={26} /></span>
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary-50 text-primary-ink"><Icon size={26} /></span>
       <b className="text-base text-foreground">{title}</b>
       {hint && <span className="text-muted">{hint}</span>}
     </motion.div>

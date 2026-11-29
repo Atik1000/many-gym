@@ -130,13 +130,13 @@ export default function MemberRequests({ onCount }: { onCount?: (pending: number
             <thead className="bg-background text-[13px] text-muted"><tr>{["Person", "Interested plan", "Asked", "Status", ""].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>
               {rows === null && <tr><td colSpan={5} className="p-10 text-center text-muted">Loading requests…</td></tr>}
-              {rows !== null && error && <tr><td colSpan={5} className="p-10 text-center text-muted">{error} <button className="font-semibold text-primary" onClick={() => void load()}>Try again</button></td></tr>}
+              {rows !== null && error && <tr><td colSpan={5} className="p-10 text-center text-muted">{error} <button className="font-semibold text-primary-ink" onClick={() => void load()}>Try again</button></td></tr>}
               {rows !== null && !error && rows.length === 0 && (
                 <tr><td colSpan={5} className="p-12 text-center text-muted">
                   <EmptyState icon={LuInbox}
                     title={search ? "No requests match" : status === "pending" ? "No requests waiting" : "Nothing here"}
                     hint={search ? "Try a different search." : "People ask to join from your gym's public page."} />
-                  {!search && <p className="mt-2 text-[13px]">Whether people can send joining requests is switched on or off in <Link href="/settings?tab=gym" className="font-semibold text-primary">Settings → Gym</Link> (&ldquo;Who can request to join&rdquo;).</p>}
+                  {!search && <p className="mt-2 text-[13px]">Whether people can send joining requests is switched on or off in <Link href="/settings?tab=gym" className="font-semibold text-primary-ink">Settings → Gym</Link> (&ldquo;Who can request to join&rdquo;).</p>}
                 </td></tr>
               )}
               {(rows ?? []).map((r) => (
@@ -148,7 +148,7 @@ export default function MemberRequests({ onCount }: { onCount?: (pending: number
                   <td className="px-5 text-right">
                     {r.status === "pending" && canAnswer ? (
                       <span className="inline-flex gap-2" onClick={(e) => e.stopPropagation()}>
-                        <button className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-primary hover:bg-primary-50" onClick={() => setAccepting(r)}><LuCheck size={15} />Accept</button>
+                        <button className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-primary-ink hover:bg-primary-50" onClick={() => setAccepting(r)}><LuCheck size={15} />Accept</button>
                         <button className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-bad hover:bg-bad-bg" onClick={() => setRejecting(r)}><LuX size={15} />Reject</button>
                       </span>
                     ) : <LuChevronRight size={18} className="inline text-muted" />}
@@ -197,7 +197,7 @@ export default function MemberRequests({ onCount }: { onCount?: (pending: number
                 <MotionButton className={btnGhost} onClick={() => setRejecting(open)}><LuX size={17} />Reject</MotionButton>
               </>)}
               {open.status === "pending" && !canAnswer && <p className="text-muted">You can view requests but not answer them.</p>}
-              {open.status === "accepted" && open.createdMemberId && <Link href={`/members/${open.createdMemberId}`} className="font-semibold text-primary">Open their member profile</Link>}
+              {open.status === "accepted" && open.createdMemberId && <Link href={`/members/${open.createdMemberId}`} className="font-semibold text-primary-ink">Open their member profile</Link>}
             </div>
           </section>
         )}

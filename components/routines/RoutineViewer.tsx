@@ -29,12 +29,12 @@ export default function RoutineViewer({ routine }: { routine: Routine }) {
   const current = items[idx];
   const isDay = routine.format === "weekly";
   const day = isDay ? routine.days[idx] : null;
-  const tab = (on: boolean) => `rounded-xl border px-3 py-2.5 text-center ${on ? "border-primary bg-primary text-white" : "border-line bg-surface hover:bg-background"}`;
+  const tab = (on: boolean) => `rounded-xl border px-3 py-2.5 text-center ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-surface hover:bg-background"}`;
   return (
     <div>
       <div className={`mb-5 grid gap-2 ${isDay ? "grid-cols-7" : "grid-cols-[repeat(auto-fill,minmax(110px,1fr))]"}`}>
         {isDay
-          ? routine.days.map((d, n) => <button key={d.day} onClick={() => setI(n)} className={tab(n === idx)}><b className="block">{d.day}</b><span className={n === idx ? "text-white/85" : "text-muted"}>{d.rest ? "Rest" : "Workout"}</span></button>)
+          ? routine.days.map((d, n) => <button key={d.day} onClick={() => setI(n)} className={tab(n === idx)}><b className="block">{d.day}</b><span className={n === idx ? "text-on-primary/70" : "text-muted"}>{d.rest ? "Rest" : "Workout"}</span></button>)
           : routine.sessions.map((s, n) => <button key={s.id} onClick={() => setI(n)} className={tab(n === idx)}><b>Session {n + 1}</b></button>)}
       </div>
       {current && (

@@ -186,7 +186,7 @@ function Composer({ placeholder, label, autoFocus, onSubmit, onCancel }: {
           )}
         </div>
         <button type="button" aria-label="Attach a photo, video or GIF" title="Attach a photo, video or GIF" disabled={busy} onClick={() => fileRef.current?.click()}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-background hover:text-primary disabled:opacity-50"><LuPaperclip size={18} /></button>
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-background hover:text-primary-ink disabled:opacity-50"><LuPaperclip size={18} /></button>
         <MotionButton type="button" aria-label={busy ? "Posting" : "Post comment"} className={`${btnPrimary} shrink-0`} disabled={!canSend} onClick={() => void submit()}>
           {busy ? <LuLoaderCircle size={17} className="motion-safe:animate-spin" /> : <LuSend size={17} />}<span className="hidden sm:inline">Post</span>
         </MotionButton>
@@ -294,7 +294,7 @@ function Item({ c, ctx }: { c: Comment; ctx: Ctx }) {
   const unseen = Math.max(0, c.repliesCount - c.replies.length);
   const hasMore = page ? page.more : c.hasMoreReplies || unseen > 0;
   const loading = ctx.loadingReplies === c.id;
-  const action = "inline-flex items-center gap-1 font-semibold text-muted hover:text-primary";
+  const action = "inline-flex items-center gap-1 font-semibold text-muted hover:text-primary-ink";
 
   return (
     <li>
@@ -337,7 +337,7 @@ function Item({ c, ctx }: { c: Comment; ctx: Ctx }) {
         <div className={c.depth < INDENT_CAP ? "ml-4 mt-2.5 border-l border-line pl-3 sm:ml-[17px] sm:pl-4" : "mt-2.5"}>
           {c.replies.length > 0 && <ul className="grid gap-2.5">{c.replies.map((r) => <Item key={r.id} c={r} ctx={ctx} />)}</ul>}
           {hasMore && (
-            <button type="button" disabled={loading} onClick={() => ctx.moreReplies(c)} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary disabled:opacity-60">
+            <button type="button" disabled={loading} onClick={() => ctx.moreReplies(c)} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-ink disabled:opacity-60">
               {loading
                 ? <><LuLoaderCircle size={14} className="motion-safe:animate-spin" />Loading replies…</>
                 : <><LuCornerDownRight size={14} />{unseen > 0 ? `View ${unseen} more ${unseen === 1 ? "reply" : "replies"}` : "View more replies"}</>}
@@ -557,7 +557,7 @@ export default function Comments({ postId, count, onCountChange, canModerate = f
           <div role="group" aria-label="Sort comments" className="flex gap-1 text-[13px]">
             {SORTS.map(([value, text]) => (
               <button key={value} type="button" aria-pressed={sort === value} onClick={() => changeSort(value)}
-                className={`rounded-full px-2.5 py-1 font-semibold ${sort === value ? "bg-primary-50 text-primary" : "text-muted hover:bg-background"}`}>{text}</button>
+                className={`rounded-full px-2.5 py-1 font-semibold ${sort === value ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background"}`}>{text}</button>
             ))}
           </div>
         )}
@@ -579,7 +579,7 @@ export default function Comments({ postId, count, onCountChange, canModerate = f
           </div>
         )}
         {status === "error" && (
-          <p className="py-3 text-muted">Couldn&apos;t load the comments. <button type="button" className="font-semibold text-primary" onClick={() => { setStatus("loading"); void load(sort); }}>Try again</button></p>
+          <p className="py-3 text-muted">Couldn&apos;t load the comments. <button type="button" className="font-semibold text-primary-ink" onClick={() => { setStatus("loading"); void load(sort); }}>Try again</button></p>
         )}
         {status === "forbidden" && <p className="py-3 text-muted">You can&apos;t comment on this post.</p>}
         {status === "ready" && items.length === 0 && <p className="py-3 text-center text-muted">No comments yet. Be the first to say something.</p>}
@@ -587,7 +587,7 @@ export default function Comments({ postId, count, onCountChange, canModerate = f
           <>
             <ul className="grid gap-3.5">{items.map((c) => <Item key={c.id} c={c} ctx={ctx} />)}</ul>
             {hasNext && (
-              <button type="button" disabled={loadingMore} onClick={() => void more()} className="mt-3 inline-flex items-center gap-1.5 font-semibold text-primary disabled:opacity-60">
+              <button type="button" disabled={loadingMore} onClick={() => void more()} className="mt-3 inline-flex items-center gap-1.5 font-semibold text-primary-ink disabled:opacity-60">
                 {loadingMore && <LuLoaderCircle size={15} className="motion-safe:animate-spin" />}{loadingMore ? "Loading…" : "View more comments"}
               </button>
             )}

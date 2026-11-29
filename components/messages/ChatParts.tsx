@@ -33,7 +33,7 @@ export function KeyBanner({ m, compact = false }: { m: Messaging; compact?: bool
   return (
     <>
       {(m.keyState === "setup" || restore) && (
-        <div className={`flex items-start gap-2.5 rounded-xl ${restore ? "bg-warn-bg text-warn" : "bg-primary-50 text-primary-600"} px-3 py-2.5 text-[13px] ${compact ? "mx-3 mb-2" : "mx-3 mb-2"}`}>
+        <div className={`flex items-start gap-2.5 rounded-xl ${restore ? "bg-warn-bg text-warn" : "bg-primary-50 text-primary-ink"} px-3 py-2.5 text-[13px] ${compact ? "mx-3 mb-2" : "mx-3 mb-2"}`}>
           <LuLock size={15} className="mt-0.5 shrink-0" />
           <span className="flex-1">
             {restore ? "Enter your recovery code to see your message history on this device." : "Set a 5-digit recovery code so you can see your messages on other devices."}{" "}
@@ -115,7 +115,7 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
             {([["gym", m.me?.gymName || "Gym", LuBuilding2], ["personal", "Personal", LuUser]] as const).map(([k, text, Icon]) => (
               <button key={k} aria-pressed={m.scope === k} onClick={() => m.setScope(k)}
                 title={k === "gym" ? "Conversations between the gym and people — replies are sent as the gym" : "Your own conversations — replies are sent as you"}
-                className={`flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold ${m.scope === k ? "bg-primary text-white" : "bg-background text-muted hover:text-foreground"}`}>
+                className={`flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold ${m.scope === k ? "bg-primary text-on-primary" : "bg-background text-muted hover:text-foreground"}`}>
                 <Icon size={14} className="shrink-0" /><span className="truncate">{text}</span>
               </button>
             ))}
@@ -124,7 +124,7 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
         <div role="tablist" aria-label="Show" className="mt-2 flex border-b border-line">
           {VIEWS.map(([v, text]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-              className={`-mb-px flex-1 border-b-2 px-1 py-2 text-[13px] font-semibold ${view === v ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>
+              className={`-mb-px flex-1 border-b-2 px-1 py-2 text-[13px] font-semibold ${view === v ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}>
               {text}{v === "chats" && m.unread > 0 && <span className="ml-1.5 rounded-full bg-bad px-1.5 py-0.5 text-[10px] font-bold text-white">{m.unread}</span>}
             </button>
           ))}
@@ -149,7 +149,7 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
                     <span className="block truncate text-[13px] text-muted">{view === "followers" ? "Follows you" : "Following"}</span>
                   </Link>
                   <button aria-label={`Message ${p.name}`} title={`Message ${p.name}`} disabled={m.starting} onClick={() => void message(p)}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white shadow-[0_4px_10px_-4px_rgba(91,61,245,.6)] outline-none transition-colors hover:bg-primary-600 focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50">
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-on-primary shadow-[0_4px_10px_-4px_rgba(74,140,40,.6)] outline-none transition-colors hover:bg-primary-600 focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50">
                     <LuMessageCircle size={17} />
                   </button>
                 </li>
@@ -164,10 +164,10 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
           <div className="px-4 py-10 text-center text-muted">
             <p>{q ? "No conversation matches that." : "No conversations yet."}</p>
             {!q && (
-              <button onClick={() => setView("followers")} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary"><LuMessageCircle size={16} />Message a follower</button>
+              <button onClick={() => setView("followers")} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary-ink"><LuMessageCircle size={16} />Message a follower</button>
             )}
             {!q && m.scope === "personal" && (
-              <button onClick={() => setComposing(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 font-semibold text-primary"><LuSquarePen size={16} />New message</button>
+              <button onClick={() => setComposing(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 font-semibold text-primary-ink"><LuSquarePen size={16} />New message</button>
             )}
           </div>
         ) : (
@@ -209,7 +209,7 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
     <>
       {parts.map((part, i) => {
         const w = part.normalize("NFKC").toLowerCase();
-        return words.some((q) => w.startsWith(q)) ? <mark key={i} className="rounded bg-primary-50 px-0.5 font-semibold text-primary-600">{part}</mark> : <span key={i}>{part}</span>;
+        return words.some((q) => w.startsWith(q)) ? <mark key={i} className="rounded bg-primary-50 px-0.5 font-semibold text-primary-ink">{part}</mark> : <span key={i}>{part}</span>;
       })}
     </>
   );
@@ -351,9 +351,9 @@ function Bubbles({ messages, title, avatar, lockedNote }: { messages: Message[];
             <div className={`flex items-end gap-2 ${joinsPrev ? "mt-0.5" : "mt-2.5"} ${msg.mine ? "justify-end" : ""}`}>
               {!msg.mine && (joinsNext ? <span className="w-7 shrink-0" /> : <Avatar name={title} size={28} src={avatar} />)}
               <div title={at ? stamp(at) : undefined}
-                className={`max-w-[75%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 leading-snug ${shape} ${msg.mine ? "bg-primary text-white" : "bg-background text-foreground"} ${msg.pending ? "opacity-70" : ""}`}>
+                className={`max-w-[75%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 leading-snug ${shape} ${msg.mine ? "bg-primary text-on-primary" : "bg-background text-foreground"} ${msg.pending ? "opacity-70" : ""}`}>
                 {msg.locked ? (
-                  <span className={`flex items-center gap-1.5 ${msg.mine ? "text-white/80" : "text-muted"}`}><LuLock size={14} className="shrink-0" />{lockedNote}</span>
+                  <span className={`flex items-center gap-1.5 ${msg.mine ? "text-on-primary/70" : "text-muted"}`}><LuLock size={14} className="shrink-0" />{lockedNote}</span>
                 ) : msg.text}
               </div>
             </div>
@@ -484,16 +484,16 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
           </div>
         )}
         <div className="flex items-end gap-1.5">
-          <button aria-label="Emoji" aria-expanded={picking} disabled={!ready} onClick={() => setPicking((v) => !v)} className={`${iconBtn} text-primary hover:text-primary`}><LuSmile size={20} /></button>
+          <button aria-label="Emoji" aria-expanded={picking} disabled={!ready} onClick={() => setPicking((v) => !v)} className={`${iconBtn} text-primary-ink hover:text-primary-ink`}><LuSmile size={20} /></button>
           <textarea ref={box} rows={1} aria-label="Message" disabled={!ready} value={m.draft}
             placeholder={ready ? "Aa" : "Can't send yet"}
             onChange={(e) => { m.setDraft(e.target.value); m.emitTyping(); fit(e.target); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
             className="max-h-[120px] min-w-0 flex-1 resize-none rounded-[20px] bg-background px-4 py-2 leading-snug outline-none placeholder:text-muted focus:ring-2 focus:ring-primary/30 disabled:opacity-60" />
           {typed ? (
-            <button aria-label="Send" disabled={!ready} onClick={submit} className={`${iconBtn} text-primary hover:text-primary`}><LuSend size={20} /></button>
+            <button aria-label="Send" disabled={!ready} onClick={submit} className={`${iconBtn} text-primary-ink hover:text-primary-ink`}><LuSend size={20} /></button>
           ) : (
-            <button aria-label="Send a thumbs up" disabled={!ready} onClick={() => void m.send("👍")} className={`${iconBtn} text-primary hover:text-primary`}><LuThumbsUp size={20} /></button>
+            <button aria-label="Send a thumbs up" disabled={!ready} onClick={() => void m.send("👍")} className={`${iconBtn} text-primary-ink hover:text-primary-ink`}><LuThumbsUp size={20} /></button>
           )}
         </div>
       </div>

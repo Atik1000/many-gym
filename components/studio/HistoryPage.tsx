@@ -41,13 +41,13 @@ export default function HistoryPage() {
 
   return (
     <>
-      <Link href="/studio" className="mb-3 inline-flex items-center gap-1.5 font-semibold text-primary"><LuArrowLeft size={16} />Back to Studio</Link>
+      <Link href="/studio" className="mb-3 inline-flex items-center gap-1.5 font-semibold text-primary-ink"><LuArrowLeft size={16} />Back to Studio</Link>
       <section className={`${card} p-6`}>
         <h2 className="mb-3 text-2xl font-bold">History</h2>
         <div className="mb-5 flex gap-1 border-b border-line" role="tablist">
           {FILTERS.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}
-              className={`border-b-2 px-4 py-2.5 font-semibold ${filter === id ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>{label}</button>
+              className={`border-b-2 px-4 py-2.5 font-semibold ${filter === id ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}>{label}</button>
           ))}
         </div>
         {!ready ? <div className="h-48 animate-pulse rounded-xl bg-background" />

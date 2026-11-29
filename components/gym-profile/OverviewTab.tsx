@@ -19,7 +19,7 @@ function Panel({ icon: Icon, title, sub, className = "", children }: { icon?: Re
     <section className={`${card} p-5 ${className}`}>
       {title && Icon && (
         <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-50 text-primary"><Icon size={18} /></span>
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-50 text-primary-ink"><Icon size={18} /></span>
           <div><h4 className="font-bold leading-tight">{title}</h4><p className="text-[13px] text-muted">{sub}</p></div>
         </div>
       )}
@@ -59,7 +59,7 @@ function Appearance({ o, editing, onPick }: { o: Overview; editing: boolean; onP
           {o.profileUrl ? <img src={o.profileUrl} alt="Profile picture" className="h-24 w-24 rounded-full border-4 border-surface object-cover" /> : <span className="grid h-24 w-24 place-items-center rounded-full border-4 border-surface bg-background text-muted"><Camera size={22} /></span>}
           {editing && (
             <button type="button" aria-label="Change profile picture" onClick={() => profileRef.current?.click()} disabled={busy === "profileUrl"}
-              className="absolute -bottom-0.5 -right-0.5 grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-muted shadow hover:text-primary">
+              className="absolute -bottom-0.5 -right-0.5 grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-muted shadow hover:text-primary-ink">
               {busy === "profileUrl" ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
             </button>
           )}

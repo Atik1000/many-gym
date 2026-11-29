@@ -150,7 +150,7 @@ const isPersonal = (me: Me | null) => !!me && (!me.gymId || (!me.isOwner && (me.
 function TeamsOnly() {
   return (
     <div className={`${card} mx-auto mt-10 max-w-md p-10 text-center`}>
-      <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuUsers size={22} /></span>
+      <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuUsers size={22} /></span>
       <h2 className="text-xl font-bold">This area is for gym teams</h2>
       <p className="mb-5 mt-1 text-muted">It manages a gym&apos;s members, plans and staff. You can join a gym as a member, or set up one of your own.</p>
       <div className="flex flex-wrap justify-center gap-3">

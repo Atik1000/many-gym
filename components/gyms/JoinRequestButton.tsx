@@ -91,7 +91,7 @@ export default function JoinRequestButton({ gymId, gymName, plans }: { gymId: st
       <>
         <span className="inline-flex flex-wrap items-center gap-2">
           <Pill tone="amber"><LuClock size={14} className="mr-1 inline" />Request pending</Pill>
-          {status.pendingRequestId && <button className="text-[13px] font-semibold text-primary disabled:opacity-50" disabled={busy} onClick={() => setCancelling(true)}>Cancel request</button>}
+          {status.pendingRequestId && <button className="text-[13px] font-semibold text-primary-ink disabled:opacity-50" disabled={busy} onClick={() => setCancelling(true)}>Cancel request</button>}
         </span>
         <ConfirmModal open={cancelling} title="Withdraw your request?" confirmLabel="Withdraw" onClose={() => setCancelling(false)}
           body={<>{gymName} will no longer see your request to join. You can ask again later.</>} onConfirm={() => void cancel()} />

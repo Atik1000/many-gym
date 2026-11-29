@@ -79,10 +79,10 @@ export default function MembersList() {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className={`${card} inline-flex max-w-full gap-1 overflow-x-auto p-1.5`}>
-        {TABS.map(([id, t]) => <button key={id} onClick={() => { f(setTab)(id); setRequestsOpen(false); }} className={`whitespace-nowrap rounded-[10px] px-5 py-2.5 font-medium ${!requestsOpen && tab === id ? "bg-primary-50 font-semibold text-primary" : "text-foreground hover:bg-background"}`}>{t}</button>)}
+        {TABS.map(([id, t]) => <button key={id} onClick={() => { f(setTab)(id); setRequestsOpen(false); }} className={`whitespace-nowrap rounded-[10px] px-5 py-2.5 font-medium ${!requestsOpen && tab === id ? "bg-primary-50 font-semibold text-primary-ink" : "text-foreground hover:bg-background"}`}>{t}</button>)}
         {showRequests && (
-          <button onClick={() => setRequestsOpen(true)} aria-label={pending ? `Requests, ${pending} waiting` : "Requests"} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] px-5 py-2.5 font-medium ${requestsOpen ? "bg-primary-50 font-semibold text-primary" : "text-foreground hover:bg-background"}`}>
-            Requests{pending > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-white">{pending}</span>}
+          <button onClick={() => setRequestsOpen(true)} aria-label={pending ? `Requests, ${pending} waiting` : "Requests"} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] px-5 py-2.5 font-medium ${requestsOpen ? "bg-primary-50 font-semibold text-primary-ink" : "text-foreground hover:bg-background"}`}>
+            Requests{pending > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-on-primary">{pending}</span>}
           </button>
         )}
       </div>
@@ -131,7 +131,7 @@ export default function MembersList() {
                     <td className="px-5">{trainerName(m.trainerId)}</td>
                     <td className="px-5">
                       <div className="flex items-center gap-2">
-                        <MotionLink href={`/members/${m.id}`} title="View details" aria-label="View details" className={`${btnGhost} !px-3.5 !py-2 !text-primary-600`}><LuEye size={17} /><span className="md:sr-only">View Details</span></MotionLink>
+                        <MotionLink href={`/members/${m.id}`} title="View details" aria-label="View details" className={`${btnGhost} !px-3.5 !py-2 !text-primary-ink`}><LuEye size={17} /><span className="md:sr-only">View Details</span></MotionLink>
                         {(can("Edit members") || can("Manage member information") || can("Delete members")) && <div className="relative">
                           <button aria-label={`Actions for ${fullName(m)}`} onClick={() => setMenu(menu === m.id ? null : m.id)} className="rounded-lg p-2 text-muted hover:bg-background"><MoreHorizontal size={18} /></button>
                           {menu === m.id && (<>

@@ -153,7 +153,7 @@ export function StoryViewersModal({ story, onClose }: { story: Story; onClose: (
         </ul>
       )}
       {loading && <div className="h-16 animate-pulse rounded-xl bg-background" />}
-      {error && <p role="alert" className={errorText}>{error} <button className="font-semibold text-primary" onClick={() => void load(Math.max(1, page || 1))}>Retry</button></p>}
+      {error && <p role="alert" className={errorText}>{error} <button className="font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page || 1))}>Retry</button></p>}
       {!loading && !error && page < pages && <MotionButton className={`${btnGhost} mx-auto`} onClick={() => void load(page + 1)}>Show more</MotionButton>}
     </Modal>
   );
@@ -223,7 +223,7 @@ export function StoryRepliesModal({ story, onClose, onCount }: { story: Story; o
                 {/* Sent as a gym: a personal chat with whichever staff member typed it would be the wrong inbox. */}
                 {r.userId && !r.asGym && (
                   <Link href={`/messages?user=${encodeURIComponent(r.userId)}`} aria-label={`Reply to ${r.name} in Messages`} title="Reply in Messages"
-                    className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface hover:text-primary"><LuMessageSquare size={16} /></Link>
+                    className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface hover:text-primary-ink"><LuMessageSquare size={16} /></Link>
                 )}
                 <button aria-label={`Delete ${r.name}'s reply`} title="Delete reply" disabled={busy === r.id} onClick={() => void remove(r)}
                   className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface hover:text-bad disabled:opacity-45"><LuTrash2 size={16} /></button>
@@ -233,7 +233,7 @@ export function StoryRepliesModal({ story, onClose, onCount }: { story: Story; o
         </ul>
       )}
       {loading && <div className="h-16 animate-pulse rounded-xl bg-background" />}
-      {error && <p role="alert" className={errorText}>{error} <button className="font-semibold text-primary" onClick={() => void load(Math.max(1, page || 1))}>Retry</button></p>}
+      {error && <p role="alert" className={errorText}>{error} <button className="font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page || 1))}>Retry</button></p>}
       {!loading && !error && page < pages && <MotionButton className={`${btnGhost} mx-auto`} onClick={() => void load(page + 1)}>Show more</MotionButton>}
     </Modal>
   );

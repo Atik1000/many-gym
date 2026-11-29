@@ -50,7 +50,7 @@ function StepBasic({ p, set, e }: { p: Plan; set: Setter; e: StepErrors }) {
         <div className="flex gap-2">
           {(["draft", "active", "archived"] as PlanStatus[]).map((s) => (
             <button key={s} type="button" onClick={() => set("status", s)} aria-pressed={p.status === s}
-              className={`rounded-[10px] border px-4 py-2 font-semibold ${p.status === s ? "border-primary bg-primary-50 text-primary" : "border-line hover:bg-background"}`}>{STATUS_LABEL[s]}</button>
+              className={`rounded-[10px] border px-4 py-2 font-semibold ${p.status === s ? "border-primary bg-primary-50 text-primary-ink" : "border-line hover:bg-background"}`}>{STATUS_LABEL[s]}</button>
           ))}
         </div>
         <p className={hint}>Only Active plans can be sold to new members.</p>
@@ -131,7 +131,7 @@ function StepPayments({ p, set, e }: { p: Plan; set: Setter; e: StepErrors }) {
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h4 className="font-bold">Instalment schedule</h4>
-            <button type="button" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary" onClick={() => { const a = splitEvenly(num(p.price), p.instalments.length); setRows(p.instalments.map((i, n) => ({ ...i, amount: a[n] }))); }}><Wand2 size={14} />Split evenly</button>
+            <button type="button" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-ink" onClick={() => { const a = splitEvenly(num(p.price), p.instalments.length); setRows(p.instalments.map((i, n) => ({ ...i, amount: a[n] }))); }}><Wand2 size={14} />Split evenly</button>
           </div>
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[480px] text-left">
@@ -153,7 +153,7 @@ function StepPayments({ p, set, e }: { p: Plan; set: Setter; e: StepErrors }) {
               </tbody>
             </table>
           </div>
-          <MotionButton type="button" className={`${btnGhost} mt-3 !text-primary`} onClick={() => setRows([...p.instalments, newInstalment("", String(p.instalments.length), "months")])}><Plus size={16} />Add Instalment</MotionButton>
+          <MotionButton type="button" className={`${btnGhost} mt-3 !text-primary-ink`} onClick={() => setRows([...p.instalments, newInstalment("", String(p.instalments.length), "months")])}><Plus size={16} />Add Instalment</MotionButton>
           <div className={`mt-4 rounded-xl border px-4 py-3 ${balanced ? "border-ok/30 bg-ok-bg text-ok" : "border-bad/30 bg-bad-bg text-bad"}`}>
             <b>Instalments total: {money(total)} / {money(num(p.price))}</b>
             <div className="text-[13px]">{balanced ? `Joining fee of ${money(num(p.joiningFee))} is due with the first payment.` : "The instalments must add up to the plan price."}</div>
@@ -177,7 +177,7 @@ function StepAccess({ p, toggle }: { p: Plan; toggle: (k: "freeAmenities" | "pai
             const on = p[key].includes(a);
             return (
               <button key={a} type="button" aria-pressed={on} onClick={() => toggle(key, a)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-medium ${on ? "border-primary bg-primary-50 text-primary" : "border-line hover:bg-background"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-medium ${on ? "border-primary bg-primary-50 text-primary-ink" : "border-line hover:bg-background"}`}>
                 {on && <Check size={14} />}{a}
               </button>
             );
@@ -289,8 +289,8 @@ function Wizard({ initial, editing }: { initial: Plan; editing: boolean }) {
           return (
             <li key={t} className="flex items-center gap-3">
               <button type="button" onClick={() => goTo(n)} aria-current={current ? "step" : undefined} className="flex items-center gap-2.5 font-medium">
-                <span className={`grid h-8 w-8 place-items-center rounded-full border text-sm font-semibold ${complete ? "border-ok bg-ok text-white" : current ? "border-primary bg-primary text-white" : "border-line bg-surface text-muted"}`}>{complete ? <Check size={16} /> : n}</span>
-                <span className={current ? "text-primary" : "text-foreground"}>{t}</span>
+                <span className={`grid h-8 w-8 place-items-center rounded-full border text-sm font-semibold ${complete ? "border-ok bg-ok text-on-primary" : current ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-muted"}`}>{complete ? <Check size={16} /> : n}</span>
+                <span className={current ? "text-primary-ink" : "text-foreground"}>{t}</span>
               </button>
               {n < STEPS.length && <span className="hidden h-px w-8 bg-line xl:block" />}
             </li>

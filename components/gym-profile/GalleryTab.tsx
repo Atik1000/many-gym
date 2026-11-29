@@ -51,7 +51,7 @@ function Form({ initial, onSave }: { initial: GalleryItem[]; onSave: (g: Gallery
         className={`cursor-pointer rounded-xl border-[1.5px] border-dashed p-8 text-center text-muted ${over ? "border-primary bg-primary-50" : "border-[#c6c9dc] bg-background"}`}
       >
         {uploading > 0 ? <Loader2 className="mx-auto mb-2 animate-spin" size={28} /> : <ImagePlus className="mx-auto mb-2" size={28} />}
-        <b className="text-primary">{uploading > 0 ? `Uploading ${uploading} file${uploading > 1 ? "s" : ""}…` : "Upload photos / videos"}</b>{uploading === 0 && " or drag & drop"}
+        <b className="text-primary-ink">{uploading > 0 ? `Uploading ${uploading} file${uploading > 1 ? "s" : ""}…` : "Upload photos / videos"}</b>{uploading === 0 && " or drag & drop"}
         <small className="mt-1 block">JPG, JPEG, PNG, WebP up to 10 MB · MP4, MOV up to 200 MB</small>
         <input ref={ref} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
       </div>

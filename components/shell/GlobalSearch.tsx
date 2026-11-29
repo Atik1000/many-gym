@@ -126,9 +126,9 @@ export default function GlobalSearch() {
                   if (h.key === SEE_ALL) return (
                     <button key={h.key} onMouseEnter={() => setCursor(i)} onClick={() => go(h)}
                       className={`mt-1 flex w-full items-center gap-3 rounded-xl border-t border-line px-3 py-3 text-left transition-colors ${i === active ? "bg-primary-50" : ""}`}>
-                      <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-primary-50 text-primary"><LuSearch size={17} /></span>
-                      <span className="min-w-0 flex-1"><b className="block truncate font-semibold text-primary">{h.title}</b><span className="block truncate text-[13px] text-muted">{remoteBusy ? "Searching…" : h.sub}</span></span>
-                      {i === active ? <LuCornerDownLeft size={16} className="text-primary" /> : <LuArrowRight size={16} className="text-muted" />}
+                      <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-primary-50 text-primary-ink"><LuSearch size={17} /></span>
+                      <span className="min-w-0 flex-1"><b className="block truncate font-semibold text-primary-ink">{h.title}</b><span className="block truncate text-[13px] text-muted">{remoteBusy ? "Searching…" : h.sub}</span></span>
+                      {i === active ? <LuCornerDownLeft size={16} className="text-primary-ink" /> : <LuArrowRight size={16} className="text-muted" />}
                     </button>
                   );
                   return (
@@ -136,9 +136,9 @@ export default function GlobalSearch() {
                       {(i === 0 || hits[i - 1].group !== h.group) && <p className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted"><GroupIcon size={13} />{h.group}</p>}
                       <button onMouseEnter={() => setCursor(i)} onClick={() => go(h)}
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${i === active ? "bg-primary-50" : ""}`}>
-                        {h.avatar ? <Avatar name={h.avatar.name} src={h.avatar.src} size={34} /> : <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-primary-50 text-primary"><h.icon size={17} /></span>}
+                        {h.avatar ? <Avatar name={h.avatar.name} src={h.avatar.src} size={34} /> : <span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-primary-50 text-primary-ink"><h.icon size={17} /></span>}
                         <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{h.title}</b><span className={`block truncate text-[13px] text-muted ${h.key.includes(":") ? "" : "capitalize"}`}>{h.sub}</span></span>
-                        {i === active && <LuCornerDownLeft size={16} className="text-primary" />}
+                        {i === active && <LuCornerDownLeft size={16} className="text-primary-ink" />}
                       </button>
                     </div>
                   );

@@ -97,7 +97,7 @@ export default function SignUp() {
 
         {step === "details" ? (
           <form onSubmit={submitDetails} className={`${card} p-7`}>
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuUserPlus size={22} /></span>
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuUserPlus size={22} /></span>
             <h1 className="text-xl font-bold">Create your account</h1>
             <p className="mb-5 mt-1 text-muted">Join gyms, follow people and chat. Running a gym? You can create its page after signing up.</p>
 
@@ -127,12 +127,12 @@ export default function SignUp() {
               {busy ? "Creating…" : "Create account"}<LuArrowRight size={17} />
             </MotionButton>
             <p className="mt-4 text-center text-muted">
-              Already have an account? <Link href="/login" className="font-semibold text-primary">Sign in</Link>
+              Already have an account? <Link href="/login" className="font-semibold text-primary-ink">Sign in</Link>
             </p>
           </form>
         ) : (
           <form onSubmit={submitCode} className={`${card} p-7`}>
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuMailCheck size={22} /></span>
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuMailCheck size={22} /></span>
             <h1 className="text-xl font-bold">Confirm your email</h1>
             <p className="mb-5 mt-1 text-muted">{note || `Enter the code sent to ${email}.`}</p>
 

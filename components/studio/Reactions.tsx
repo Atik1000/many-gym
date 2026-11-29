@@ -219,8 +219,8 @@ export function ReactionButton({ state, className = "", tone = "light", compact 
 
   const dark = tone === "dark";
   const base = compact
-    ? `inline-flex items-center gap-1 font-semibold ${viewer ? "text-primary" : dark ? "text-white" : "text-muted hover:text-primary"}`
-    : `flex w-full items-center justify-center gap-2 rounded-lg p-2.5 font-semibold ${dark ? "hover:bg-white/15" : "hover:bg-background"} ${viewer ? "text-primary" : ""}`;
+    ? `inline-flex items-center gap-1 font-semibold ${viewer ? "text-primary-ink" : dark ? "text-white" : "text-muted hover:text-primary-ink"}`
+    : `flex w-full items-center justify-center gap-2 rounded-lg p-2.5 font-semibold ${dark ? "hover:bg-white/15" : "hover:bg-background"} ${viewer ? "text-primary-ink" : ""}`;
   const side = align === "right" ? "right-0" : align === "center" ? "left-1/2 -translate-x-1/2" : "left-0";
 
   return (
@@ -337,7 +337,7 @@ function ReactorsModal({ target, summary, onClose }: { target: ReactionTarget; s
     void Promise.resolve().then(() => load(1, code));
   }, [load, code]);
 
-  const tab = (active: boolean) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-semibold ${active ? "bg-primary-50 text-primary" : "text-muted hover:bg-background"}`;
+  const tab = (active: boolean) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-semibold ${active ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background"}`;
 
   return (
     <Modal open title="Reactions" onClose={onClose}>
@@ -351,7 +351,7 @@ function ReactorsModal({ target, summary, onClose }: { target: ReactionTarget; s
       </div>
 
       {error ? (
-        <p className="py-6 text-center text-muted">{error} <button className="font-semibold text-primary" onClick={() => void load(Math.max(1, page), code)}>Try again</button></p>
+        <p className="py-6 text-center text-muted">{error} <button className="font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page), code)}>Try again</button></p>
       ) : page === 0 && loading ? (
         <div className="h-24 animate-pulse rounded-xl bg-background" />
       ) : rows.length === 0 ? (
@@ -374,7 +374,7 @@ function ReactorsModal({ target, summary, onClose }: { target: ReactionTarget; s
         </ul>
       )}
       {hasMore && !error && (
-        <button className="self-center font-semibold text-primary disabled:opacity-50" disabled={loading} onClick={() => void load(page + 1, code)}>
+        <button className="self-center font-semibold text-primary-ink disabled:opacity-50" disabled={loading} onClick={() => void load(page + 1, code)}>
           {loading ? "Loading…" : "Show more"}
         </button>
       )}
@@ -406,7 +406,7 @@ export function ReactionSummaryChip({ state, tone = "light", compact = false, on
           {summary.top.length
             ? summary.top.slice(0, 3).map((t) => <span key={t.code} className={bubble}>{t.emoji}</span>)
             // The breakdown hasn't loaded yet; the count from the list is still right.
-            : <span className={`${bubble} ${dark ? "" : "!bg-primary text-white"}`}><LuThumbsUp size={compact ? 10 : 11} fill="currentColor" /></span>}
+            : <span className={`${bubble} ${dark ? "" : "!bg-primary text-on-primary"}`}><LuThumbsUp size={compact ? 10 : 11} fill="currentColor" /></span>}
         </span>
         {summary.total}
       </button>

@@ -250,7 +250,7 @@ export default function Audience() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`rounded-lg px-3 py-1.5 font-semibold ${tab === t ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-foreground"}`}
+            className={`rounded-lg px-3 py-1.5 font-semibold ${tab === t ? "bg-surface text-primary-ink shadow-sm" : "text-muted hover:text-foreground"}`}
           >
             {t}
             {counts[t] !== undefined && <span className="ml-1.5 text-[13px] font-semibold tabular-nums text-muted">{counts[t]}</span>}
@@ -283,7 +283,7 @@ export default function Audience() {
                 {!r.member && <MotionButton
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors disabled:opacity-50 ${
                     requested.has(r.id) ? "bg-warn-bg text-warn"
-                      : !follows(r) ? "bg-primary text-white shadow-[0_4px_10px_-4px_rgba(91,61,245,.6)] hover:bg-primary-600"
+                      : !follows(r) ? "bg-primary text-on-primary shadow-[0_4px_10px_-4px_rgba(74,140,40,.6)] hover:bg-primary-600"
                         : "border border-line bg-surface text-muted hover:border-bad/40 hover:bg-bad-bg hover:text-bad"}`}
                   disabled={busy === r.id}
                   aria-label={requested.has(r.id) ? `Withdraw follow request to ${r.name}` : undefined}
@@ -299,7 +299,7 @@ export default function Audience() {
           </ul>
         )}
         {tab === "Members" && rosterMore && !loading && (
-          <button className="mt-3 w-full rounded-lg py-2 font-semibold text-primary hover:bg-background disabled:opacity-50" disabled={busy === "more"} onClick={() => void moreMembers()}>
+          <button className="mt-3 w-full rounded-lg py-2 font-semibold text-primary-ink hover:bg-background disabled:opacity-50" disabled={busy === "more"} onClick={() => void moreMembers()}>
             {busy === "more" ? "Loading…" : "Show more members"}
           </button>
         )}

@@ -44,7 +44,7 @@ export default function TrainersPage() {
                 </div>
                 {mine.length > 0 ? (
                   <ul className="mb-3 grid gap-1.5 text-[13px]">
-                    {mine.slice(0, 4).map((m) => <li key={m.id}><Link href={`/members/${m.id}`} className="font-medium text-primary">{fullName(m)}</Link></li>)}
+                    {mine.slice(0, 4).map((m) => <li key={m.id}><Link href={`/members/${m.id}`} className="font-medium text-primary-ink">{fullName(m)}</Link></li>)}
                     {mine.length > 4 && <li className="text-muted">+{mine.length - 4} more</li>}
                   </ul>
                 ) : <p className="mb-3 text-muted">No members assigned yet.</p>}

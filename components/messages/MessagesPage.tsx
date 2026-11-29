@@ -18,7 +18,7 @@ import { ConversationList, NewMessageButton, Thread } from "./ChatParts";
 import RecoveryCodeModal from "./RecoveryCode";
 import { useMessaging } from "./useMessaging";
 
-const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background text-foreground outline-none transition-colors hover:bg-primary-50 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
+const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background text-foreground outline-none transition-colors hover:bg-primary-50 hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
 
 export default function MessagesPage() {
   const m = useMessaging({ readQuery: true });
@@ -50,7 +50,7 @@ export default function MessagesPage() {
         {!m.registered && !m.loading && (
           <p className="mx-3 mb-2 rounded-xl bg-background px-3 py-2 text-[13px] text-muted">
             This browser isn&apos;t set up to receive messages yet.{" "}
-            <button onClick={() => void m.registerDevice()} disabled={m.busy} className="font-semibold text-primary">Set it up</button>
+            <button onClick={() => void m.registerDevice()} disabled={m.busy} className="font-semibold text-primary-ink">Set it up</button>
           </p>
         )}
         <ConversationList m={m} />
@@ -62,7 +62,7 @@ export default function MessagesPage() {
           <Thread m={m} onBack={m.closeConversation} />
         ) : (
           <div className="m-auto grid max-w-xs place-items-center gap-2 p-8 text-center">
-            <span className="grid h-16 w-16 place-items-center rounded-full bg-primary-50 text-primary"><LuMessageCircle size={30} /></span>
+            <span className="grid h-16 w-16 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuMessageCircle size={30} /></span>
             <b className="text-lg">Your messages</b>
             <p className="text-muted">Pick a conversation to read it, or start a new one.</p>
             <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><LuLock size={12} />End-to-end encrypted — only the two of you can read them.</p>

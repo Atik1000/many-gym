@@ -80,7 +80,7 @@ export default function Stories() {
   const tile = "flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-4 focus-visible:ring-primary/25";
   const ownIndex = buckets.findIndex((b) => b.isSelf);
   // Sits on the lower-right of the 64px ring (the tile is 76px wide with 4px padding).
-  const plus = "absolute left-[50px] top-[46px] grid h-6 w-6 place-items-center rounded-full border-2 border-surface bg-primary text-white shadow";
+  const plus = "absolute left-[50px] top-[46px] grid h-6 w-6 place-items-center rounded-full border-2 border-surface bg-primary text-on-primary shadow";
 
   return (
     <section className={`${card} p-4`} aria-label="Moments">
@@ -89,7 +89,7 @@ export default function Stories() {
         {/* No moment of your own yet: an "Add moment" tile in its place. */}
         {canPost && ownIndex < 0 && (
           <button type="button" className={tile} onClick={() => setComposing(true)}>
-            <span className="relative grid h-[64px] w-[64px] place-items-center rounded-full border-2 border-dashed border-primary/50 bg-primary-50 text-primary"><LuPlus size={24} /></span>
+            <span className="relative grid h-[64px] w-[64px] place-items-center rounded-full border-2 border-dashed border-primary/50 bg-primary-50 text-primary-ink"><LuPlus size={24} /></span>
             <span className="w-full truncate text-xs font-semibold">Add</span>
           </button>
         )}
@@ -114,7 +114,7 @@ export default function Stories() {
             </div>
           );
         })}
-        {failed && <p className="self-center px-2 text-[13px] text-muted">Couldn&apos;t load moments. <button type="button" className="font-semibold text-primary" onClick={() => void load()}>Retry</button></p>}
+        {failed && <p className="self-center px-2 text-[13px] text-muted">Couldn&apos;t load moments. <button type="button" className="font-semibold text-primary-ink" onClick={() => void load()}>Retry</button></p>}
       </div>
 
       {composing && <StoryComposer onClose={() => setComposing(false)} onCreated={() => void load()} />}

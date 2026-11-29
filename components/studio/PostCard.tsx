@@ -178,13 +178,13 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
           </small>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {post.pinned && <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary"><LuPin size={12} />Pinned</span>}
+          {post.pinned && <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-ink"><LuPin size={12} />Pinned</span>}
           {!own && post.connectedGym && <Pill tone="purple">My gym</Pill>}
           {!own && owner.id && (requested
             ? <button disabled={followBusy} onClick={() => void setFollow(false)} title="Waiting for them to confirm — press to withdraw" className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-[13px] font-semibold text-muted hover:bg-background disabled:opacity-50"><LuClock size={14} />Requested</button>
             : following
               ? <span className="text-[13px] font-semibold text-muted">Following</span>
-              : <button disabled={followBusy} onClick={() => void setFollow(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary-50 px-2.5 py-1 text-[13px] font-semibold text-primary hover:bg-primary-50/70 disabled:opacity-50"><LuUserPlus size={14} />Follow</button>)}
+              : <button disabled={followBusy} onClick={() => void setFollow(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary-50 px-2.5 py-1 text-[13px] font-semibold text-primary-ink hover:bg-primary-50/70 disabled:opacity-50"><LuUserPlus size={14} />Follow</button>)}
           <div className="relative">
             <button aria-label="Post options" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="rounded-lg p-1 text-muted hover:bg-background"><LuEllipsis size={20} /></button>
             {menu && (<>

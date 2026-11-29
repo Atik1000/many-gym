@@ -324,7 +324,7 @@ function EducationSection({ items, onChange }: { items: profile.Education[]; onC
                 {ed.graduated && <Pill tone="green">Graduated</Pill>}
               </span>
             </div>
-            <button aria-label={`Edit ${ed.university_name}`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-primary" onClick={() => setEditing(ed.id)}><LuPencil size={17} /></button>
+            <button aria-label={`Edit ${ed.university_name}`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-primary-ink" onClick={() => setEditing(ed.id)}><LuPencil size={17} /></button>
             <button aria-label={`Delete ${ed.university_name}`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-bad" onClick={() => setRemoving(ed)}><LuTrash2 size={17} /></button>
           </div>
         ))}
@@ -423,7 +423,7 @@ function Contact({ about, links, onLinks }: { about: profile.About; links: profi
         <div><dt className="text-[13px] text-muted">Email</dt><dd className="break-all font-semibold">{about.contact_info.email || "—"}</dd></div>
         <div><dt className="text-[13px] text-muted">Phone</dt><dd className="font-semibold">{about.contact_info.phone_number || "Not set"}</dd></div>
       </dl>
-      <p className={hint}>Your email can&apos;t be changed. Your phone number is managed in <Link href="/settings?tab=security" className="font-semibold text-primary">Login &amp; Security</Link>.</p>
+      <p className={hint}>Your email can&apos;t be changed. Your phone number is managed in <Link href="/settings?tab=security" className="font-semibold text-primary-ink">Login &amp; Security</Link>.</p>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
         <h3 className="flex items-center gap-2 font-bold"><LuLink2 size={17} />Social links</h3>
@@ -439,10 +439,10 @@ function Contact({ about, links, onLinks }: { about: profile.About; links: profi
             <div className="min-w-0 flex-1">
               <b className="block">{profile.platformLabel(l.platform)}</b>
               {profile.safeLink(l.link)
-                ? <a href={profile.safeLink(l.link)!} target="_blank" rel="noreferrer noopener" className="flex items-center gap-1 truncate text-[14px] text-primary hover:underline"><span className="truncate">{l.link}</span><LuExternalLink size={13} className="shrink-0" /></a>
+                ? <a href={profile.safeLink(l.link)!} target="_blank" rel="noreferrer noopener" className="flex items-center gap-1 truncate text-[14px] text-primary-ink hover:underline"><span className="truncate">{l.link}</span><LuExternalLink size={13} className="shrink-0" /></a>
                 : <span className="block truncate text-[14px] text-muted">{l.link}</span>}
             </div>
-            <button aria-label={`Edit ${profile.platformLabel(l.platform)} link`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-primary" onClick={() => setEditing(l.id)}><LuPencil size={17} /></button>
+            <button aria-label={`Edit ${profile.platformLabel(l.platform)} link`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-primary-ink" onClick={() => setEditing(l.id)}><LuPencil size={17} /></button>
             <button aria-label={`Delete ${profile.platformLabel(l.platform)} link`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-bad" onClick={() => setRemoving(l)}><LuTrash2 size={17} /></button>
           </div>
         ))}

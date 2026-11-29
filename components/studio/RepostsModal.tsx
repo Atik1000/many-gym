@@ -57,7 +57,7 @@ export default function RepostsModal({ postId, onClose }: { postId: string; onCl
       {page === 0 && loading && <div className="h-28 animate-pulse rounded-xl bg-background" />}
       {error && (
         <p role="alert" className="text-muted">
-          {error} <button className="font-semibold text-primary" onClick={() => void load(Math.max(1, page || 1))}>Try again</button>
+          {error} <button className="font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page || 1))}>Try again</button>
         </p>
       )}
       {page > 0 && !error && rows.length === 0 && (

@@ -49,9 +49,9 @@ export default function DietEditor({ plan, onChange }: { plan: PlanInput; onChan
           const on = d === dow;
           return (
             <button key={w} type="button" onClick={() => { setDow(d); setCopyTo(null); }} aria-pressed={on}
-              className={`rounded-xl border px-1 py-2.5 text-center ${on ? "border-primary bg-primary text-white" : "border-line bg-surface hover:bg-background"}`}>
+              className={`rounded-xl border px-1 py-2.5 text-center ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-surface hover:bg-background"}`}>
               <b className="block">{w.slice(0, 3)}</b>
-              <span className={`text-xs ${on ? "text-white/85" : "text-muted"}`}>{has ? `${has.meals.length} meal${has.meals.length === 1 ? "" : "s"}` : "Off"}</span>
+              <span className={`text-xs ${on ? "text-on-primary/70" : "text-muted"}`}>{has ? `${has.meals.length} meal${has.meals.length === 1 ? "" : "s"}` : "Off"}</span>
             </button>
           );
         })}
@@ -66,7 +66,7 @@ export default function DietEditor({ plan, onChange }: { plan: PlanInput; onChan
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <h4 className="text-xl font-bold">{WEEKDAYS[dow - 1]}</h4>
-            <button type="button" className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary" onClick={() => setCopyTo(copyTo ? null : [])}><LuCopy size={15} />Copy to other days</button>
+            <button type="button" className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-ink" onClick={() => setCopyTo(copyTo ? null : [])}><LuCopy size={15} />Copy to other days</button>
             <button type="button" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-bad" onClick={removeDay}><LuTrash2 size={15} />Clear day</button>
           </div>
 
@@ -79,7 +79,7 @@ export default function DietEditor({ plan, onChange }: { plan: PlanInput; onChan
                     <input type="checkbox" checked={copyTo.includes(i + 1)} onChange={(e) => setCopyTo(e.target.checked ? [...copyTo, i + 1] : copyTo.filter((x) => x !== i + 1))} />{w}
                   </label>
                 ))}
-                <button type="button" className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50" disabled={!copyTo.length} onClick={applyCopy}>Copy</button>
+                <button type="button" className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-on-primary disabled:opacity-50" disabled={!copyTo.length} onClick={applyCopy}>Copy</button>
               </div>
             </div>
           )}
@@ -114,7 +114,7 @@ export default function DietEditor({ plan, onChange }: { plan: PlanInput; onChan
                     </tbody>
                   </table>
                 </div>
-                <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary" onClick={() => setMeal(mi, { ...m, items: [...m.items, blankItem()] })}><LuPlus size={15} />Add food</button>
+                <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-ink" onClick={() => setMeal(mi, { ...m, items: [...m.items, blankItem()] })}><LuPlus size={15} />Add food</button>
                 <textarea aria-label="Meal notes" rows={1} className={`${input} mt-3 resize-y text-[13px]`} placeholder="Notes for this meal (optional)" value={m.notes ?? ""} onChange={(e) => setMeal(mi, { ...m, notes: e.target.value || null })} />
               </section>
             ))}

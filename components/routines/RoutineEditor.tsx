@@ -39,12 +39,12 @@ function ExerciseTable({ items, onChange }: { items: Exercise[]; onChange: (e: E
           </tbody>
         </table>
       </div>
-      <button type="button" onClick={() => onChange([...items, newExercise()])} className="mt-3 inline-flex items-center gap-1.5 font-semibold text-primary"><Plus size={16} />Add Exercise</button>
+      <button type="button" onClick={() => onChange([...items, newExercise()])} className="mt-3 inline-flex items-center gap-1.5 font-semibold text-primary-ink"><Plus size={16} />Add Exercise</button>
     </div>
   );
 }
 
-const pill = (on: boolean) => `whitespace-nowrap rounded-full px-5 py-2 font-semibold ${on ? "bg-primary text-white" : "bg-background text-foreground hover:bg-line"}`;
+const pill = (on: boolean) => `whitespace-nowrap rounded-full px-5 py-2 font-semibold ${on ? "bg-primary text-on-primary" : "bg-background text-foreground hover:bg-line"}`;
 
 /** Weekly (Mon–Sun with workout/rest days) or session-based (Session 1, 2, …) body of a routine. */
 export default function RoutineEditor({ routine, onChange }: { routine: Routine; onChange: (r: Routine) => void }) {
@@ -59,7 +59,7 @@ export default function RoutineEditor({ routine, onChange }: { routine: Routine;
         <div className="mb-4 flex flex-wrap gap-2">
           {routine.days.map((x, i) => (
             <button key={x.day} type="button" onClick={() => setDayIdx(i)} className={pill(i === dayIdx)}>
-              {x.day}{x.rest && <span className={`ml-1.5 text-xs ${i === dayIdx ? "text-white/80" : "text-muted"}`}>rest</span>}
+              {x.day}{x.rest && <span className={`ml-1.5 text-xs ${i === dayIdx ? "text-on-primary/70" : "text-muted"}`}>rest</span>}
             </button>
           ))}
         </div>
@@ -100,7 +100,7 @@ export default function RoutineEditor({ routine, onChange }: { routine: Routine;
     <div>
       <div className="mb-4 flex flex-wrap gap-2">
         {routine.sessions.map((x, i) => <button key={x.id} type="button" onClick={() => setSessIdx(i)} className={pill(i === idx)}>Session {i + 1}</button>)}
-        <MotionButton type="button" className={`${btnGhost} !rounded-[10px] !text-primary`} onClick={() => { setSessions([...routine.sessions, newSession()]); setSessIdx(routine.sessions.length); }}><Plus size={16} />Add Session</MotionButton>
+        <MotionButton type="button" className={`${btnGhost} !rounded-[10px] !text-primary-ink`} onClick={() => { setSessions([...routine.sessions, newSession()]); setSessIdx(routine.sessions.length); }}><Plus size={16} />Add Session</MotionButton>
       </div>
       {s ? (
         <>

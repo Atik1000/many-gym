@@ -51,7 +51,7 @@ export default function MyDietPlans() {
           <section key={a.id} className={`${card} p-6`}>
             <div className="mb-4 flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-primary">{a.gym_name}</p>
+                <p className="text-[13px] font-semibold text-primary-ink">{a.gym_name}</p>
                 <h3 className="text-2xl font-bold">{a.diet_plan_name}</h3>
                 <p className="text-[13px] text-muted">{fmtDate(a.starts_on)} – {a.ends_on ? fmtDate(a.ends_on) : "ongoing"}{a.assigned_by_user_name ? ` · from ${a.assigned_by_user_name}` : ""}</p>
               </div>

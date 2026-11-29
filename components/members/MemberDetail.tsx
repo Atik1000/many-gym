@@ -167,7 +167,7 @@ export default function MemberDetail() {
 
   return (
     <>
-      <nav className="mb-3 text-muted"><Link href="/members" className="text-primary">Members</Link> / {fullName(m)}</nav>
+      <nav className="mb-3 text-muted"><Link href="/members" className="text-primary-ink">Members</Link> / {fullName(m)}</nav>
       <div className="mb-5 flex flex-wrap items-center gap-5">
         <Avatar name={fullName(m)} src={m.photo} size={96} />
         <div>
@@ -206,7 +206,7 @@ export default function MemberDetail() {
       </div>
 
       <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
-        {TABS.filter((t) => t !== "Payments" || canManage).map((t) => <button key={t} onClick={() => setTab(t)} className={`border-b-2 px-5 py-3 font-semibold ${tab === t ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>{t}</button>)}
+        {TABS.filter((t) => t !== "Payments" || canManage).map((t) => <button key={t} onClick={() => setTab(t)} className={`border-b-2 px-5 py-3 font-semibold ${tab === t ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}>{t}</button>)}
       </div>
 
       {tab === "Overview" && (
@@ -232,7 +232,7 @@ export default function MemberDetail() {
               {!ms ? (
                 <>
                   <p className="mb-3 mt-3 text-muted">{ready ? "This member has no membership yet." : "Loading…"}</p>
-                  {canManage && ready && <MotionButton className={`${btnGhost} w-full !text-primary`} onClick={openRenew}><LuRefreshCw size={17} />Add a membership</MotionButton>}
+                  {canManage && ready && <MotionButton className={`${btnGhost} w-full !text-primary-ink`} onClick={openRenew}><LuRefreshCw size={17} />Add a membership</MotionButton>}
                 </>
               ) : (<>
               <b className="mt-3 block text-lg">{ms.planName}</b>
@@ -244,14 +244,14 @@ export default function MemberDetail() {
                 <div className="flex justify-between"><dt className="text-muted">Paid</dt><dd className="font-semibold text-ok">{money(paidAmount(ms))}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">Balance</dt><dd className="font-semibold">{money(balance(ms))}</dd></div>
               </dl>
-              {canManage && <MotionButton className={`${btnGhost} mt-4 w-full !text-primary`} onClick={openRenew}><LuRefreshCw size={17} />Renew Membership</MotionButton>}
+              {canManage && <MotionButton className={`${btnGhost} mt-4 w-full !text-primary-ink`} onClick={openRenew}><LuRefreshCw size={17} />Renew Membership</MotionButton>}
               </>)}
             </section>
             <section className={`${card} p-6`}>
               <h3 className="mb-3 text-xl font-bold">Training</h3>
               <div className="flex items-center gap-3 border-b border-line pb-3"><Avatar name={trainer?.name || "?"} size={48} /><div><b className="block text-lg">{trainer?.name || "No trainer"}</b><span className="text-muted">{trainer ? "Assigned trainer" : "Assign one in the Trainer tab"}</span></div></div>
               <div className="flex items-center justify-between pt-3"><span className="text-muted">Routine</span>
-                {m.routine ? <div className="text-right"><b className="block">{m.routine.name}</b><button className="text-[13px] font-semibold text-primary" onClick={() => setTab("Routine")}>View Routine</button></div> : <button className="font-semibold text-primary" onClick={() => setTab("Routine")}>Add routine</button>}</div>
+                {m.routine ? <div className="text-right"><b className="block">{m.routine.name}</b><button className="text-[13px] font-semibold text-primary-ink" onClick={() => setTab("Routine")}>View Routine</button></div> : <button className="font-semibold text-primary-ink" onClick={() => setTab("Routine")}>Add routine</button>}</div>
             </section>
           </div>
         </div>

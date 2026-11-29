@@ -63,8 +63,8 @@ export function GymCard({ gym, onFollow }: { gym: GymSearchItem; onFollow: (foll
     <li className={`${card} flex flex-col gap-4 p-4 sm:flex-row sm:items-start`}>
       <Link href={href} className="shrink-0" aria-hidden tabIndex={-1}><Avatar name={gym.name} size={64} src={mediaUrl(gym.profile_picture_url)} /></Link>
       <div className="min-w-0 flex-1">
-        <Link href={href} className="group inline-flex max-w-full items-center gap-1 text-lg font-bold hover:text-primary">
-          <span className="truncate">{gym.name}</span><LuChevronRight size={18} className="shrink-0 text-muted group-hover:text-primary" />
+        <Link href={href} className="group inline-flex max-w-full items-center gap-1 text-lg font-bold hover:text-primary-ink">
+          <span className="truncate">{gym.name}</span><LuChevronRight size={18} className="shrink-0 text-muted group-hover:text-primary-ink" />
         </Link>
         <p className="text-muted">{[gym.primary_type_display, gym.secondary_type_display].filter(Boolean).join(" · ")}</p>
         {(place || gym.distance_km !== null) && (
@@ -148,7 +148,7 @@ export default function FindGyms() {
 
   const areaBtn = (a: Area, text: string, Icon: typeof LuMapPin) => (
     <button type="button" role="radio" aria-checked={area === a} onClick={() => { setArea(a); setFormError(""); setLocationProblem(null); }}
-      className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 font-semibold ${area === a ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-foreground"}`}>
+      className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 font-semibold ${area === a ? "bg-surface text-primary-ink shadow-sm" : "text-muted hover:text-foreground"}`}>
       <Icon size={17} />{text}
     </button>
   );

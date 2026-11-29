@@ -121,7 +121,7 @@ export default function LeadsPage() {
           <div className="p-4">
             <div className="mb-4 flex flex-wrap gap-2">
               {(["all", ...STAGES] as const).map((s) => (
-                <button key={s} onClick={() => setStage(s)} className={`rounded-full px-4 py-2 font-semibold ${stage === s ? "bg-primary text-white" : "bg-background hover:bg-line"}`}>
+                <button key={s} onClick={() => setStage(s)} className={`rounded-full px-4 py-2 font-semibold ${stage === s ? "bg-primary text-on-primary" : "bg-background hover:bg-line"}`}>
                   {s === "all" ? "All" : STAGE_LABEL[s]} <span className={`ml-1 rounded-full px-2 text-xs ${stage === s ? "bg-white/25" : "bg-white"}`}>{count(s)}</span>
                 </button>
               ))}
@@ -189,7 +189,7 @@ export default function LeadsPage() {
                   <ul className="grid gap-2">{draft.notes.map((n, i) => <li key={`${i}-${n}`} className="rounded-[10px] bg-background px-3 py-2">{n}</li>)}</ul>)}
                 <div className="mt-6 flex flex-wrap items-center gap-5 border-t border-line pt-4">
                   {can("Delete leads") && <button className="inline-flex items-center gap-1.5 font-semibold text-bad" onClick={() => setDeleting(true)}><Trash2 size={16} />Delete lead</button>}
-                  {draft.stage !== "joined" && can("Create members") && <button className="inline-flex items-center gap-1.5 font-semibold text-primary" onClick={convert}><UserCheck size={16} />Convert to member</button>}
+                  {draft.stage !== "joined" && can("Create members") && <button className="inline-flex items-center gap-1.5 font-semibold text-primary-ink" onClick={convert}><UserCheck size={16} />Convert to member</button>}
                 </div>
               </>
             ) : (
@@ -210,7 +210,7 @@ export default function LeadsPage() {
                 {draft.reason === "Other" && (
                   <div><label htmlFor="lcr" className={label}>Custom Reason <span className="text-bad">*</span></label><input id="lcr" className={input} value={draft.customReason} onChange={(e) => set("customReason", e.target.value)} />
                     {errors.customReason && <p className={errorText}>{errors.customReason}</p>}
-                    <button type="button" className="mt-1.5 text-[13px] font-semibold text-primary disabled:opacity-40" disabled={!draft.customReason.trim() || reasons.some((r) => r.toLowerCase() === draft.customReason.trim().toLowerCase())}
+                    <button type="button" className="mt-1.5 text-[13px] font-semibold text-primary-ink disabled:opacity-40" disabled={!draft.customReason.trim() || reasons.some((r) => r.toLowerCase() === draft.customReason.trim().toLowerCase())}
                       onClick={() => { const r = draft.customReason.trim(); setCustomReasons((l) => [...l, { id: uid(), label: r }]); setDraft({ ...draft, reason: r, customReason: "" }); toast("Reason saved for this gym"); }}>+ Save reason for this gym</button></div>)}
               </>)}
 
@@ -232,19 +232,19 @@ export default function LeadsPage() {
               ))}
             </div>
             {errors.nextMoves && <p className={errorText}>{errors.nextMoves}</p>}
-            <button type="button" className="mt-2 inline-flex items-center gap-1 font-semibold text-primary" onClick={() => set("nextMoves", [...draft.nextMoves, { id: uid(), date: today(), description: "" }])}><Plus size={15} />Add Next Move</button>
+            <button type="button" className="mt-2 inline-flex items-center gap-1 font-semibold text-primary-ink" onClick={() => set("nextMoves", [...draft.nextMoves, { id: uid(), date: today(), description: "" }])}><Plus size={15} />Add Next Move</button>
 
             <h4 className="mb-2 mt-6 text-lg font-bold">Notes</h4>
             <ul className="grid gap-2">{draft.notes.map((n, i) => (
               <li key={`${i}-${n}`} className="flex items-center gap-2 rounded-[10px] bg-background px-3 py-2"><span className="flex-1">{n}</span><button aria-label="Remove note" className="text-bad" onClick={() => set("notes", draft.notes.filter((_, j) => j !== i))}><Trash2 size={16} /></button></li>))}</ul>
             <div className="mt-2 flex gap-2"><input aria-label="New note" className={input} placeholder="Add a note…" value={newNote} onChange={(e) => setNewNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addNote())} />
-              <button className="whitespace-nowrap font-semibold text-primary" onClick={addNote}>+ Add Note</button></div>
+              <button className="whitespace-nowrap font-semibold text-primary-ink" onClick={addNote}>+ Add Note</button></div>
 
             </EditableIf>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
               <div className="flex items-center gap-5">
                 {!isNew && can("Delete leads") && <button className="inline-flex items-center gap-1.5 font-semibold text-bad" onClick={() => setDeleting(true)}><Trash2 size={16} />Delete lead</button>}
-                {!isNew && draft.stage !== "joined" && can("Create members") && <button className="inline-flex items-center gap-1.5 font-semibold text-primary" onClick={convert}><UserCheck size={16} />Convert to member</button>}
+                {!isNew && draft.stage !== "joined" && can("Create members") && <button className="inline-flex items-center gap-1.5 font-semibold text-primary-ink" onClick={convert}><UserCheck size={16} />Convert to member</button>}
               </div>
               {errors.form && <p role="alert" className={`${errorText} mb-2`}>{errors.form}</p>}
               <div className="flex gap-3"><MotionButton className={btnGhost} onClick={() => (isNew ? setDraft(null) : (setDraft(leads.find((x) => x.id === draft.id) ?? null), setEditing(false), setErrors({}), setNewNote("")))}><LuX size={17} />Cancel</MotionButton><MotionButton className={btnPrimary} disabled={!can(isNew ? "Create leads" : "Edit leads")} onClick={() => save()}><LuSave size={17} />{isNew ? "Add Lead" : "Save Changes"}</MotionButton></div>

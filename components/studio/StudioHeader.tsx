@@ -36,8 +36,8 @@ export default function StudioHeader() {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 px-4 pb-5 sm:grid-cols-2 sm:gap-4 sm:px-5">
-        <Link href="/plans" className={quick}><CreditCard className="text-primary" size={24} />Membership Plans<ChevronRight className="ml-auto text-muted" /></Link>
-        <Link href="/gym-profile?tab=gallery" className={quick}><ImageIcon className="text-primary" size={24} />Gym Gallery<ChevronRight className="ml-auto text-muted" /></Link>
+        <Link href="/plans" className={quick}><CreditCard className="text-primary-ink" size={24} />Membership Plans<ChevronRight className="ml-auto text-muted" /></Link>
+        <Link href="/gym-profile?tab=gallery" className={quick}><ImageIcon className="text-primary-ink" size={24} />Gym Gallery<ChevronRight className="ml-auto text-muted" /></Link>
       </div>
     </section>
   );

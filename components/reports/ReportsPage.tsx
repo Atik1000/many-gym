@@ -69,7 +69,7 @@ function ChartCard({ title, subtitle, table, children, className = "" }: { title
       <div className="mb-4 flex items-start justify-between gap-3">
         <div><h3 className="text-base font-bold">{title}</h3>{subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}</div>
         <div role="group" aria-label={`${title} view`} className="flex shrink-0 rounded-lg border border-line p-0.5 text-[13px] font-semibold">
-          {(["chart", "table"] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`rounded-md px-2.5 py-1 capitalize ${view === v ? "bg-primary-50 text-primary" : "text-muted"}`}>{v}</button>)}
+          {(["chart", "table"] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`rounded-md px-2.5 py-1 capitalize ${view === v ? "bg-primary-50 text-primary-ink" : "text-muted"}`}>{v}</button>)}
         </div>
       </div>
       {view === "chart" ? children : (
@@ -207,7 +207,7 @@ export default function ReportsPage() {
         <div><h2 className="text-[28px] font-bold">Insights</h2><p className="text-muted">{fmtDate(d.start)} – {fmtDate(d.end)}</p></div>
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Date range" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
-            {RANGES.map((r) => <button key={r.id} aria-pressed={range === r.id} onClick={() => setRange(r.id)} className={`rounded-lg px-3.5 py-1.5 font-semibold ${range === r.id ? "bg-primary-50 text-primary" : "text-muted hover:text-foreground"}`}>{r.label}</button>)}
+            {RANGES.map((r) => <button key={r.id} aria-pressed={range === r.id} onClick={() => setRange(r.id)} className={`rounded-lg px-3.5 py-1.5 font-semibold ${range === r.id ? "bg-primary-50 text-primary-ink" : "text-muted hover:text-foreground"}`}>{r.label}</button>)}
           </div>
           <Can perm="Manage reports">
             {/* The API has no endpoint that lists payments — they exist only inside a member dossier — so the
@@ -248,14 +248,14 @@ export default function ReportsPage() {
           <h3 className="mb-3 text-base font-bold">Outstanding payments</h3>
           {d.owing.length === 0 ? <p className="py-6 text-center text-muted">Everyone is paid up.</p> : (
             <table className="w-full text-left"><thead className="text-[13px] text-muted"><tr><th className="py-1.5 font-semibold">Member</th><th className="font-semibold">Plan</th><th className="text-right font-semibold">Owes</th></tr></thead>
-              <tbody>{owingPg.view.map((o) => <tr key={o.memberId} className="border-t border-line"><td className="py-2"><Link href={`/members/${o.memberId}`} className="font-semibold text-primary">{o.name}</Link></td><td className="text-muted">{o.plan}</td><td className="text-right font-semibold tabular-nums">{money(o.owed)}</td></tr>)}</tbody></table>)}
+              <tbody>{owingPg.view.map((o) => <tr key={o.memberId} className="border-t border-line"><td className="py-2"><Link href={`/members/${o.memberId}`} className="font-semibold text-primary-ink">{o.name}</Link></td><td className="text-muted">{o.plan}</td><td className="text-right font-semibold tabular-nums">{money(o.owed)}</td></tr>)}</tbody></table>)}
           {d.owing.length > 5 && <div className="-mx-5 mt-2 border-t border-line"><Pagination {...owingPg} noun="members" /></div>}
         </section>
         <section className={`${card} p-5`}>
           <h3 className="mb-3 text-base font-bold">Expiring in the next 14 days</h3>
           {d.expiring.length === 0 ? <p className="py-6 text-center text-muted">No memberships are about to expire.</p> : (
             <table className="w-full text-left"><thead className="text-[13px] text-muted"><tr><th className="py-1.5 font-semibold">Member</th><th className="font-semibold">Plan</th><th className="text-right font-semibold">Ends</th></tr></thead>
-              <tbody>{expiringPg.view.map((e) => <tr key={e.id} className="border-t border-line"><td className="py-2"><Link href={`/members/${e.id}`} className="font-semibold text-primary">{e.name}</Link></td><td className="text-muted">{e.plan}</td><td className="text-right tabular-nums">{fmtDate(e.end)}</td></tr>)}</tbody></table>)}
+              <tbody>{expiringPg.view.map((e) => <tr key={e.id} className="border-t border-line"><td className="py-2"><Link href={`/members/${e.id}`} className="font-semibold text-primary-ink">{e.name}</Link></td><td className="text-muted">{e.plan}</td><td className="text-right tabular-nums">{fmtDate(e.end)}</td></tr>)}</tbody></table>)}
           {d.expiring.length > 5 && <div className="-mx-5 mt-2 border-t border-line"><Pagination {...expiringPg} noun="members" /></div>}
         </section>
       </div>

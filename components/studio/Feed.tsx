@@ -93,7 +93,7 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
         onDrop={(e) => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); }}
         className={`cursor-pointer rounded-xl border-[1.5px] border-dashed p-[18px] text-center text-muted ${over ? "border-primary bg-primary-50" : "border-[#c6c9dc] bg-background"}`}>
         <ImageIcon className="mx-auto mb-1" />
-        <b className="text-primary">Add photos / videos</b> or drag &amp; drop
+        <b className="text-primary-ink">Add photos / videos</b> or drag &amp; drop
         <small className="mt-1 block">JPG, JPEG, PNG, WebP up to 10 MB · MP4, MOV up to 200 MB</small>
         <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
       </div>}
@@ -177,7 +177,7 @@ export default function Feed() {
       <div role="tablist" aria-label="Feed" className={`${card} mb-4 flex gap-1 overflow-x-auto p-1.5`}>
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={`whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-primary-50 text-primary" : "text-muted hover:bg-background hover:text-foreground"}`}>{t.label}</button>
+            className={`whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background hover:text-foreground"}`}>{t.label}</button>
         ))}
       </div>
 
@@ -199,7 +199,7 @@ export default function Feed() {
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
           {([["all", "All"], ["posts", "Posts"], ["shares", "Shares"]] as const).map(([k, text]) => (
             <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}
-              className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold ${kind === k ? "bg-primary text-white" : "bg-surface text-muted ring-1 ring-line hover:text-foreground"}`}>{text}</button>
+              className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold ${kind === k ? "bg-primary text-on-primary" : "bg-surface text-muted ring-1 ring-line hover:text-foreground"}`}>{text}</button>
           ))}
         </div>
         <label className="ml-auto flex items-center gap-2 text-[14px] text-muted">

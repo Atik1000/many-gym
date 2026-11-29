@@ -44,7 +44,7 @@ function Dock() {
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} aria-label={m.unread ? `Open chat — ${m.unread} unread` : "Open chat"}
-        className="fixed bottom-4 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#6f55ff] to-primary text-white shadow-[0_10px_24px_-6px_rgba(91,61,245,.6)] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-primary/30 motion-reduce:transition-none sm:bottom-6 sm:right-6">
+        className="fixed bottom-4 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-primary to-primary text-on-primary shadow-[0_10px_24px_-6px_rgba(74,140,40,.6)] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-primary/30 motion-reduce:transition-none sm:bottom-6 sm:right-6">
         <LuMessageCircle size={26} />
         {m.unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[11px] font-bold text-white ring-2 ring-surface">{m.unread > 99 ? "99+" : m.unread}</span>

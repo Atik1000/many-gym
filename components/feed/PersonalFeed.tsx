@@ -87,7 +87,7 @@ export default function PersonalFeed() {
         <div role="tablist" aria-label="Feed" className={`${card} flex gap-1 overflow-x-auto p-1.5`}>
           {FEED_TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-              className={`whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-primary-50 text-primary" : "text-muted hover:bg-background hover:text-foreground"}`}>{t.label}</button>
+              className={`whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background hover:text-foreground"}`}>{t.label}</button>
           ))}
         </div>
         <CommunityFeed key={tab} feedType={tab} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />

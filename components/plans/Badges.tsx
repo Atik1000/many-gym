@@ -18,7 +18,7 @@ export function StatusBadge({ status }: { status: PlanStatus }) {
 export function TypeBadge({ type, large }: { type: PlanType; large?: boolean }) {
   const Icon = type === "time" ? Clock : Database;
   return (
-    <span className={`inline-flex items-center gap-2 rounded-[10px] bg-primary-50 font-medium text-primary ${large ? "px-4 py-2.5 text-lg" : "px-3 py-1.5 text-[13px]"}`}>
+    <span className={`inline-flex items-center gap-2 rounded-[10px] bg-primary-50 font-medium text-primary-ink ${large ? "px-4 py-2.5 text-lg" : "px-3 py-1.5 text-[13px]"}`}>
       <Icon size={large ? 20 : 16} />{type === "time" ? "Time based" : "Session based"}
     </span>
   );

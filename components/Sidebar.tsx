@@ -21,7 +21,7 @@ const setCollapsed = (v: boolean) => { try { localStorage.setItem(COLLAPSE_KEY, 
 function Item({ item, active, group, collapsed }: { item: NavItem; active: boolean; group: string; collapsed?: boolean }) {
   const Icon = item.icon;
   const cls = `relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 font-medium ${collapsed ? "justify-center" : ""} transition-colors ${
-    active ? "font-semibold text-primary" : "text-[#3b3e55] hover:bg-background"
+    active ? "font-semibold text-primary-ink" : "text-[#3b3e55] hover:bg-background"
   } ${item.ready ? "" : "cursor-not-allowed opacity-60"}`;
   const inner = (
     <>

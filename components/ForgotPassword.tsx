@@ -66,7 +66,7 @@ export default function ForgotPassword() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <form onSubmit={go} className={`${card} w-full max-w-[420px] p-7`}>
-        <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuMail size={22} /></span>
+        <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuMail size={22} /></span>
         <h1 className="text-xl font-bold">Reset your password</h1>
         <p className="mb-5 mt-1 text-muted">
           {step === 1 ? "We'll email you a 6-digit code." : step === 2 ? note || `Enter the code sent to ${email}.` : "Choose a new password."}
@@ -101,7 +101,7 @@ export default function ForgotPassword() {
             <MotionButton type="button" disabled={busy} className={`${btnGhost} flex-1`} onClick={() => { setStep(1); setErr(""); setNote(""); setCode(""); }}>Change email</MotionButton>
           </div>
         )}
-        <p className="mt-4 text-center"><Link href="/login" className="font-semibold text-primary">Back to sign in</Link></p>
+        <p className="mt-4 text-center"><Link href="/login" className="font-semibold text-primary-ink">Back to sign in</Link></p>
       </form>
     </main>
   );

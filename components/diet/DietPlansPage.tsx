@@ -167,7 +167,7 @@ export default function DietPlansPage() {
             </div>
 
             {p?.source_plan_id && (
-              <p className="mb-4 rounded-xl bg-primary-50 px-4 py-2.5 text-[13px] text-primary-600">
+              <p className="mb-4 rounded-xl bg-primary-50 px-4 py-2.5 text-[13px] text-primary-ink">
                 A revised version of {sourceName ? <b>“{sourceName}”</b> : "an earlier published plan"}. Members on the earlier version keep it until you assign this one to them.
               </p>
             )}

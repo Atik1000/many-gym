@@ -71,11 +71,11 @@ export default function RolesTab({ roles, people }: { roles: Role[]; people: Per
           <p className="mb-1 mt-4 text-muted">Custom Roles</p>
           {customs.length === 0 && sel !== "new" && <p className="px-3 py-2 text-muted">No custom roles yet.</p>}
           {customs.map((r) => (
-            <button key={r.id} onClick={() => open(r)} className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-left font-semibold ${sel === r.id ? "bg-primary-50 text-primary" : "hover:bg-background"}`}>
+            <button key={r.id} onClick={() => open(r)} className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-left font-semibold ${sel === r.id ? "bg-primary-50 text-primary-ink" : "hover:bg-background"}`}>
               {r.name}<ChevronRight size={17} />
             </button>
           ))}
-          {sel === "new" && <div className="rounded-lg bg-primary-50 px-3 py-3 font-semibold text-primary">New role…</div>}
+          {sel === "new" && <div className="rounded-lg bg-primary-50 px-3 py-3 font-semibold text-primary-ink">New role…</div>}
         </aside>
 
         {draft && (
@@ -91,7 +91,7 @@ export default function RolesTab({ roles, people }: { roles: Role[]; people: Per
                 const Icon = ICON[group] ?? Home;
                 return (
                   <div key={group} className="grid grid-cols-1 items-start gap-2 md:grid-cols-[200px_minmax(0,1fr)]">
-                    <span className="flex items-center gap-2.5 pt-2.5 font-semibold"><Icon size={20} className="text-primary" />{group}</span>
+                    <span className="flex items-center gap-2.5 pt-2.5 font-semibold"><Icon size={20} className="text-primary-ink" />{group}</span>
                     {readOnly
                       ? <div className="flex flex-wrap gap-1.5 pt-1.5">{(draft.permissions[group] ?? []).map((a) => <Pill key={a} tone="purple">{a}</Pill>)}{!(draft.permissions[group] ?? []).length && <span className="pt-1 text-muted">No access</span>}</div>
                       : <MultiSelect value={draft.permissions[group] ?? []} options={actions} placeholder="Select permissions" onChange={(v) => setDraft({ ...draft, permissions: { ...draft.permissions, [group]: v } })} />}

@@ -83,7 +83,7 @@ export default function MyPostsList({ kind, privacy, version, onEdit, onDelete }
       {error && (
         <div className={`${card} mt-4 p-8 text-center text-muted`}>
           <p>{error}</p>
-          <button className="mt-2 font-semibold text-primary" onClick={() => void load(posts.length ? page + 1 : 1, posts.length === 0)}>Try again</button>
+          <button className="mt-2 font-semibold text-primary-ink" onClick={() => void load(posts.length ? page + 1 : 1, posts.length === 0)}>Try again</button>
         </div>
       )}
       {!first && !error && !loading && posts.length === 0 && (

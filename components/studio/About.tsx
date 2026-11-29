@@ -41,10 +41,10 @@ export default function About() {
           {gym.timezone && <div className="mt-1.5 border-t border-line pt-1.5">Times shown in {gym.timezone.replace(/_/g, " ")}</div>}
         </div>
       )}
-      <div className={row}><Globe size={20} className="text-muted" /><a className="font-semibold text-primary" href="#">{gym.website}</a></div>
+      <div className={row}><Globe size={20} className="text-muted" /><a className="font-semibold text-primary-ink" href="#">{gym.website}</a></div>
       <div className={row}><Users size={20} className="text-muted" />{members.length} members</div>
       <hr className="my-4 border-line" />
-      <div className="mb-3 flex items-center justify-between"><h3 className="text-lg font-bold">History</h3><Link href="/studio/history" className="font-semibold text-primary">View all</Link></div>
+      <div className="mb-3 flex items-center justify-between"><h3 className="text-lg font-bold">History</h3><Link href="/studio/history" className="font-semibold text-primary-ink">View all</Link></div>
       {tiles.length === 0 ? <p className="text-muted">No photos or videos in your posts yet.</p> : (
         <div className="grid grid-cols-2 gap-2">
           {tiles.map((t) => (

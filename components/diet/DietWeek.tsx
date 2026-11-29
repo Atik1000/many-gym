@@ -31,9 +31,9 @@ export default function DietWeek({ days }: { days: PlanDay[] }) {
           const on = d === dow;
           return (
             <button key={w} onClick={() => setDow(d)} aria-pressed={on}
-              className={`rounded-xl border px-1 py-2.5 text-center ${on ? "border-primary bg-primary text-white" : "border-line bg-surface hover:bg-background"} ${has ? "" : "opacity-60"}`}>
+              className={`rounded-xl border px-1 py-2.5 text-center ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-surface hover:bg-background"} ${has ? "" : "opacity-60"}`}>
               <b className="block">{w.slice(0, 3)}</b>
-              <span className={`text-xs ${on ? "text-white/85" : "text-muted"}`}>{has ? `${has.meals.length} meal${has.meals.length === 1 ? "" : "s"}` : "—"}{d === now ? " · today" : ""}</span>
+              <span className={`text-xs ${on ? "text-on-primary/70" : "text-muted"}`}>{has ? `${has.meals.length} meal${has.meals.length === 1 ? "" : "s"}` : "—"}{d === now ? " · today" : ""}</span>
             </button>
           );
         })}

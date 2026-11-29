@@ -27,7 +27,7 @@ async function TabsCard({ searchParams }: { searchParams: PageProps<"/gym-profil
         {TABS.map((t) => (
           <Link
             key={t.id} href={`/gym-profile?tab=${t.id}`} scroll={false}
-            className={`whitespace-nowrap border-b-2 px-4 py-3.5 font-semibold ${t.id === active.id ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}
+            className={`whitespace-nowrap border-b-2 px-4 py-3.5 font-semibold ${t.id === active.id ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}
           >
             {t.label}
           </Link>

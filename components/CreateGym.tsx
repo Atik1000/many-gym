@@ -111,21 +111,21 @@ export default function CreateGym({ onCreated }: { onCreated: () => void }) {
   return (
     <div className="grid place-items-center py-6">
       <form id="create-gym" onSubmit={submit} noValidate className={`${card} w-full max-w-[520px] p-7`}>
-        <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuBuilding2 size={24} /></span>
+        <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuBuilding2 size={24} /></span>
         <h1 className="text-xl font-bold">Create a gym</h1>
         <p className="mb-5 mt-1 text-muted">Run a gym? Set up its page to manage members, plans and staff. This is optional — you can keep using manygym as yourself, and join other gyms as a member.</p>
 
         <span className={label}>Logo <span className="text-bad">*</span></span>
         <div className="mb-4 flex items-center gap-4">
           <button type="button" onClick={() => fileRef.current?.click()} aria-label={logo ? "Change logo" : "Add logo"}
-            className={`relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-dashed ${errors.logo ? "border-bad" : "border-line"} bg-background text-muted hover:border-primary hover:text-primary`}>
+            className={`relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-dashed ${errors.logo ? "border-bad" : "border-line"} bg-background text-muted hover:border-primary hover:text-primary-ink`}>
             {preview
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={preview} alt="Logo preview" className="h-full w-full object-cover" />
               : <LuImagePlus size={26} />}
           </button>
           <div className="min-w-0 text-[13px]">
-            <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-primary hover:underline">{logo ? "Change logo" : "Upload logo"}</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-primary-ink hover:underline">{logo ? "Change logo" : "Upload logo"}</button>
             {logo && <button type="button" onClick={() => { setLogo(null); setPreview(""); }} className="ml-3 inline-flex items-center gap-1 text-muted hover:text-bad"><LuX size={13} />Remove</button>}
             <p className="text-muted">{logo ? logo.name : `Square works best. JPG, PNG, WebP or HEIC, up to ${LOGO_MAX_MB} MB.`}</p>
             {errors.logo && <p role="alert" className={errorText}>{errors.logo}</p>}

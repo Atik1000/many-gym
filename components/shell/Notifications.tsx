@@ -43,13 +43,13 @@ type Filter = "all" | "unread";
 
 const TYPE_ICON: Record<NotificationType, { icon: IconType; tone: string }> = {
   reaction: { icon: LuHeart, tone: "bg-bad-bg text-bad" },
-  comment: { icon: LuMessageSquare, tone: "bg-primary-50 text-primary" },
-  comment_reply: { icon: LuReply, tone: "bg-primary-50 text-primary" },
+  comment: { icon: LuMessageSquare, tone: "bg-primary-50 text-primary-ink" },
+  comment_reply: { icon: LuReply, tone: "bg-primary-50 text-primary-ink" },
   member_request: { icon: LuUserPlus, tone: "bg-ok-bg text-ok" },
   member_request_accepted: { icon: LuCheck, tone: "bg-ok-bg text-ok" },
   member_request_rejected: { icon: LuX, tone: "bg-bad-bg text-bad" },
-  gym_invite: { icon: LuMail, tone: "bg-primary-50 text-primary" },
-  follow: { icon: LuUserPlus, tone: "bg-primary-50 text-primary" },
+  gym_invite: { icon: LuMail, tone: "bg-primary-50 text-primary-ink" },
+  follow: { icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink" },
   system: { icon: LuBell, tone: "bg-background text-muted" },
 };
 
@@ -194,7 +194,7 @@ function Row({ n, href, onOpen, onRemove }: { n: Notification; href: string | nu
       <span className="min-w-0 flex-1 text-left">
         <b className={`block text-[14px] ${n.read ? "font-medium" : "font-semibold"}`}>{n.title || "Notification"}</b>
         {n.body && <span className="line-clamp-2 block break-words text-[13px] text-muted">{n.body}</span>}
-        {n.createdAt && <span className={`block text-xs ${n.read ? "text-muted" : "font-semibold text-primary"}`}>{timeAgo(n.createdAt)}</span>}
+        {n.createdAt && <span className={`block text-xs ${n.read ? "text-muted" : "font-semibold text-primary-ink"}`}>{timeAgo(n.createdAt)}</span>}
       </span>
       {!n.read && <span className="h-3 w-3 shrink-0 rounded-full bg-primary"><span className="sr-only">Unread</span></span>}
     </>
@@ -258,7 +258,7 @@ export default function Notifications() {
     const out: Alert[] = [];
     const now = today();
     if (canAnswerJoins && joinRequests > 0) out.push({ key: "join", icon: LuUserPlus, tone: "bg-ok-bg text-ok", title: `${joinRequests} request${joinRequests > 1 ? "s" : ""} to join the gym`, detail: "Review and accept or decline", href: "/members?view=requests" });
-    if (requests.length) out.push({ key: "follow", icon: LuUserPlus, tone: "bg-primary-50 text-primary", title: `${requests.length} follow request${requests.length > 1 ? "s" : ""}`, detail: names(requests), href: "/settings?tab=audience" });
+    if (requests.length) out.push({ key: "follow", icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink", title: `${requests.length} follow request${requests.length > 1 ? "s" : ""}`, detail: names(requests), href: "/settings?tab=audience" });
     if (can("View members")) {
       const mine = trainerOnly ? members.filter((m) => m.trainerId === user?.id) : members;
       const expiring = mine.filter((m) => isExpiringSoon(m, now));
@@ -269,7 +269,7 @@ export default function Notifications() {
     if (can("View leads")) {
       const open = leads.filter((l) => l.stage !== "joined" && l.stage !== "not_joining");
       const due = open.filter((l) => { const m = nextMoveOf(l); return m && m.date <= now; });
-      if (due.length) out.push({ key: "due", icon: LuCalendarClock, tone: "bg-primary-50 text-primary", title: `${due.length} lead follow-up${due.length > 1 ? "s" : ""} due`, detail: names(due.map(leadName)), href: "/leads" });
+      if (due.length) out.push({ key: "due", icon: LuCalendarClock, tone: "bg-primary-50 text-primary-ink", title: `${due.length} lead follow-up${due.length > 1 ? "s" : ""} due`, detail: names(due.map(leadName)), href: "/leads" });
       const fresh = open.filter((l) => l.stage === "new");
       if (fresh.length) out.push({ key: "new", icon: LuPartyPopper, tone: "bg-ok-bg text-ok", title: `${fresh.length} new lead${fresh.length > 1 ? "s" : ""}`, detail: names(fresh.map(leadName)), href: "/leads" });
     }
@@ -326,7 +326,7 @@ export default function Notifications() {
   const earlier = server.rows.filter((n) => n.read);
   const firstLoad = server.loading && server.page === 0;
   const nothing = shown.length === 0 && server.rows.length === 0 && !firstLoad && !server.error;
-  const tool = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-primary transition-colors hover:bg-primary-50 disabled:opacity-50";
+  const tool = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-primary-ink transition-colors hover:bg-primary-50 disabled:opacity-50";
 
   return (
     <div className="relative">
@@ -345,7 +345,7 @@ export default function Notifications() {
               <div className="flex gap-1.5 px-3 pb-1 pt-1" role="tablist" aria-label="Filter notifications">
                 {(["all", "unread"] as const).map((f) => (
                   <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-                    className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold capitalize transition-colors ${filter === f ? "bg-primary-50 text-primary" : "text-foreground hover:bg-background"}`}>{f}</button>
+                    className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold capitalize transition-colors ${filter === f ? "bg-primary-50 text-primary-ink" : "text-foreground hover:bg-background"}`}>{f}</button>
                 ))}
               </div>
               <div className="flex flex-wrap gap-x-1 px-1.5 pb-1">
@@ -356,7 +356,7 @@ export default function Notifications() {
               {push === "off" && (
                 <div className="mx-1.5 mb-1 flex items-center gap-3 rounded-lg bg-background px-3 py-2.5">
                   <span className="min-w-0 flex-1 text-[13px]"><b className="block font-semibold">Get notified on this device</b><span className="text-muted">Even when manygym isn&apos;t open.</span></span>
-                  <button type="button" disabled={pushBusy} onClick={() => void turnOnPush()} className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-semibold text-white disabled:opacity-60">{pushBusy ? "Turning on…" : "Turn on"}</button>
+                  <button type="button" disabled={pushBusy} onClick={() => void turnOnPush()} className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-semibold text-on-primary disabled:opacity-60">{pushBusy ? "Turning on…" : "Turn on"}</button>
                 </div>
               )}
 
@@ -380,7 +380,7 @@ export default function Notifications() {
 
                 {firstLoad && <div className="mx-3 my-3 h-24 animate-pulse rounded-xl bg-background" />}
                 {server.error && (
-                  <p className="px-3 py-5 text-center text-muted">{server.error} <button type="button" className="font-semibold text-primary" onClick={() => void server.load(Math.max(1, server.page), filter)}>Try again</button></p>
+                  <p className="px-3 py-5 text-center text-muted">{server.error} <button type="button" className="font-semibold text-primary-ink" onClick={() => void server.load(Math.max(1, server.page), filter)}>Try again</button></p>
                 )}
                 {([["New", fresh], ["Earlier", earlier]] as const).map(([label, list]) => list.length > 0 && (
                   <div key={label}>
@@ -393,7 +393,7 @@ export default function Notifications() {
                   </div>
                 ))}
                 {server.hasMore && !server.error && (
-                  <button type="button" disabled={server.loading} onClick={() => void server.load(server.page + 1, filter)} className="mx-auto my-2 flex items-center gap-1.5 font-semibold text-primary disabled:opacity-60">
+                  <button type="button" disabled={server.loading} onClick={() => void server.load(server.page + 1, filter)} className="mx-auto my-2 flex items-center gap-1.5 font-semibold text-primary-ink disabled:opacity-60">
                     {server.loading ? <><LuLoaderCircle size={14} className="motion-safe:animate-spin" />Loading…</> : "Show more"}
                   </button>
                 )}

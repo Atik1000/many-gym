@@ -286,7 +286,7 @@ export default function GymSettings() {
               {blocked.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 rounded-xl bg-background px-3 py-2.5">
                   <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="block truncate text-muted">{p.email}</span></span>
-                  {canEdit && <button className="font-semibold text-primary" onClick={() => setUnblocking(p)}>Unblock</button>}
+                  {canEdit && <button className="font-semibold text-primary-ink" onClick={() => setUnblocking(p)}>Unblock</button>}
                 </li>
               ))}
             </ul>

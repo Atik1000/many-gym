@@ -153,12 +153,12 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
               onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick([...e.dataTransfer.files]); }}
               className="w-full cursor-pointer rounded-xl border-[1.5px] border-dashed border-[#c6c9dc] bg-background p-[18px] text-center text-muted">
               <LuImage className="mx-auto mb-1" />
-              <b className="text-primary">Choose a photo or video</b> or drag &amp; drop
+              <b className="text-primary-ink">Choose a photo or video</b> or drag &amp; drop
               <small className="mt-1 block">One file · JPG, PNG, WebP up to 10 MB · MP4, MOV up to 200 MB</small>
             </button>
           )}
           <input ref={fileRef} type="file" hidden accept={ACCEPT} onChange={(e) => { pick([...(e.target.files ?? [])]); e.target.value = ""; }} />
-          {picked && !busy && <button type="button" className="mx-auto mt-2 block text-[13px] font-semibold text-primary" onClick={() => fileRef.current?.click()}>Choose a different file</button>}
+          {picked && !busy && <button type="button" className="mx-auto mt-2 block text-[13px] font-semibold text-primary-ink" onClick={() => fileRef.current?.click()}>Choose a different file</button>}
           {errors.file && <p role="alert" className={errorText}>{errors.file}</p>}
         </div>
       )}

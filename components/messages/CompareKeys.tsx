@@ -35,7 +35,7 @@ export default function CompareKeys({ m, open, onClose }: { m: Messaging; open: 
   return (
     <Modal open={open} title="Compare keys" onClose={onClose}>
       <div className="grid justify-items-center gap-3 text-center">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-50 text-primary">{missing ? <LuShieldQuestion size={26} /> : <LuShieldCheck size={26} />}</span>
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-50 text-primary-ink">{missing ? <LuShieldQuestion size={26} /> : <LuShieldCheck size={26} />}</span>
         {missing ? (
           <p className="max-w-sm text-muted">{missing}</p>
         ) : (

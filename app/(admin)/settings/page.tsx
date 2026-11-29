@@ -34,7 +34,7 @@ async function Sections({ searchParams }: { searchParams: PageProps<"/settings">
           <Link
             key={t.id} href={`/settings?tab=${t.id}`} scroll={false}
             aria-current={t.id === active.id ? "page" : undefined}
-            className={`flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 font-semibold ${t.id === active.id ? "bg-primary-50 text-primary" : "text-muted hover:bg-background hover:text-foreground"}`}
+            className={`flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 font-semibold ${t.id === active.id ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background hover:text-foreground"}`}
           >
             <t.icon size={18} />{t.label}
           </Link>

@@ -44,7 +44,7 @@ function Amenities({ title, items, paid }: { title: string; items: PublicAmenity
       <ul className="flex flex-wrap gap-2">
         {items.map((a) => (
           <li key={a.id} className="rounded-full bg-background px-3 py-1 text-[14px]">
-            {a.name}{paid && !isFree(a.default_price) && <span className="ml-1.5 font-semibold text-primary">{amount(a.default_price)}</span>}
+            {a.name}{paid && !isFree(a.default_price) && <span className="ml-1.5 font-semibold text-primary-ink">{amount(a.default_price)}</span>}
           </li>
         ))}
       </ul>
@@ -152,7 +152,7 @@ export default function GymPublicPage() {
                   const isToday = h.day_name === today;
                   const closed = h.is_closed || !h.start_time || !h.end_time;
                   return (
-                    <tr key={h.id} className={isToday ? "font-semibold text-primary" : ""}>
+                    <tr key={h.id} className={isToday ? "font-semibold text-primary-ink" : ""}>
                       <th scope="row" className="py-1.5 pr-3 text-left font-[inherit]">{h.day_name}{isToday && <span className="ml-2 text-xs font-semibold">Today</span>}</th>
                       <td className={`py-1.5 text-right ${closed && !isToday ? "text-muted" : ""}`}>{closed ? "Closed" : `${hhmm(h.start_time)} – ${hhmm(h.end_time)}`}</td>
                     </tr>
@@ -172,7 +172,7 @@ export default function GymPublicPage() {
                   <p className="font-semibold">{placeLine(l) || "Address not provided"}{locations.length > 1 && l.is_primary && <span className="ml-2 align-middle"><Pill tone="purple">Main</Pill></span>}</p>
                   {l.postal_code && <p className="text-muted">{l.postal_code}</p>}
                   {hasCoordinates(l) && (
-                    <a href={mapsLink(l)} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+                    <a href={mapsLink(l)} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1.5 font-semibold text-primary-ink hover:underline">
                       <LuExternalLink size={15} />Open in maps<span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   )}
@@ -196,7 +196,7 @@ export default function GymPublicPage() {
               <li key={p.id} className="rounded-xl border border-line p-4">
                 <div className="flex items-start justify-between gap-3">
                   <b className="text-base">{p.name}</b>
-                  <span className="whitespace-nowrap text-lg font-bold text-primary">{amount(p.price)}</span>
+                  <span className="whitespace-nowrap text-lg font-bold text-primary-ink">{amount(p.price)}</span>
                 </div>
                 <p className="text-[13px] text-muted">{p.plan_type_display} · {duration(p)}</p>
                 {p.description && <p className="mt-2">{p.description}</p>}

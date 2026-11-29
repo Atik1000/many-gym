@@ -107,7 +107,7 @@ export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEd
       {error && (
         <div className={`${card} mt-4 p-8 text-center text-muted`}>
           <p>{error}</p>
-          <button className="mt-2 font-semibold text-primary" onClick={() => void load(Math.max(1, page + (posts.length ? 1 : 0)), posts.length === 0)}>Try again</button>
+          <button className="mt-2 font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page + (posts.length ? 1 : 0)), posts.length === 0)}>Try again</button>
         </div>
       )}
       {top.map((p) => <PostCard key={`top-${p.id}`} post={p} onChange={(n) => onTopChange?.(n)} onEdit={onTopEdit ? () => onTopEdit(p) : undefined} onDelete={onTopDelete ? () => onTopDelete(p) : undefined} />)}

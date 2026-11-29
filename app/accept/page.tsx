@@ -64,7 +64,7 @@ export default function AcceptPage() {
           </>
         ) : (
           <>
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary"><LuUserPlus size={22} /></span>
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-ink"><LuUserPlus size={22} /></span>
             <h1 className="text-xl font-bold">Accept your invitation</h1>
             <p className="mb-5 mt-1 text-muted">You&apos;ve been invited to join a gym on manygym.</p>
             {error && <p role="alert" className={`${errorText} mb-3 text-[13px]`}>{error}</p>}

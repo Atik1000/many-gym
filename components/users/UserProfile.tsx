@@ -212,7 +212,7 @@ export default function UserProfile() {
           {mine && (
             <span className="absolute bottom-0.5 right-0.5">
             <PhotoControl what="profile picture" has={!!about.avatar_url} onFile={upload("avatar")} onRemove={remove("avatar")}
-              className="grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-muted shadow hover:text-primary disabled:opacity-70">
+              className="grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-muted shadow hover:text-primary-ink disabled:opacity-70">
               <LuCamera size={15} />
             </PhotoControl>
             </span>
@@ -241,7 +241,7 @@ export default function UserProfile() {
 
       {d.favourite_quote && (
         <section className={`${card} flex gap-3 p-6`}>
-          <LuQuote size={20} className="shrink-0 text-primary" />
+          <LuQuote size={20} className="shrink-0 text-primary-ink" />
           <blockquote className="whitespace-pre-wrap text-[17px] italic">{d.favourite_quote}</blockquote>
         </section>
       )}
@@ -254,8 +254,8 @@ export default function UserProfile() {
             {p.home_town && <Row icon={LuHouse} label="Home town">{p.home_town}</Row>}
             {p.date_of_birth && <Row icon={LuCake} label="Date of birth">{fmtDate(p.date_of_birth)}</Row>}
             {gender && <Row icon={LuUser} label="Gender">{gender}</Row>}
-            {c.email && <Row icon={LuMail} label="Email"><a href={`mailto:${c.email}`} className="text-primary hover:underline">{c.email}</a></Row>}
-            {c.phone_number && <Row icon={LuPhone} label="Phone"><a href={`tel:${c.phone_number.replace(/[^\d+]/g, "")}`} className="text-primary hover:underline">{c.phone_number}</a></Row>}
+            {c.email && <Row icon={LuMail} label="Email"><a href={`mailto:${c.email}`} className="text-primary-ink hover:underline">{c.email}</a></Row>}
+            {c.phone_number && <Row icon={LuPhone} label="Phone"><a href={`tel:${c.phone_number.replace(/[^\d+]/g, "")}`} className="text-primary-ink hover:underline">{c.phone_number}</a></Row>}
           </dl>
         </section>
       )}
@@ -290,7 +290,7 @@ export default function UserProfile() {
           <ul className="mt-3 flex flex-wrap gap-2">
             {links.map((l) => (
               <li key={l.id}>
-                <a href={l.href!} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 font-semibold hover:border-primary hover:text-primary">
+                <a href={l.href!} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 font-semibold hover:border-primary hover:text-primary-ink">
                   {profile.platformLabel(l.platform)}<LuExternalLink size={14} /><span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </li>

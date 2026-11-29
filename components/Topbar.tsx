@@ -137,7 +137,7 @@ export default function Topbar() {
                           className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-background">
                           <Avatar name={p.name} size={40} />
                           <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="block truncate text-xs font-normal text-muted">{p.isOwner ? "Owner" : p.role}</span></span>
-                          <span className={`grid h-5 w-5 place-items-center rounded-full border-2 ${mine ? "border-primary bg-primary text-white" : "border-line"}`}>{mine && <LuCheck size={12} />}</span>
+                          <span className={`grid h-5 w-5 place-items-center rounded-full border-2 ${mine ? "border-primary bg-primary text-on-primary" : "border-line"}`}>{mine && <LuCheck size={12} />}</span>
                         </button>
                       );
                     })}

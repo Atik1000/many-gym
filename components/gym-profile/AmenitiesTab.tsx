@@ -53,7 +53,7 @@ function Collection({ title, desc, selected, disabled, onToggle, groups }: {
 }) {
   return (
     <section>
-      <h3 className="text-base font-bold">{title} <span className="ml-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary">{selected.length} selected</span></h3>
+      <h3 className="text-base font-bold">{title} <span className="ml-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-ink">{selected.length} selected</span></h3>
       <p className="mb-4 mt-0.5 text-muted">{desc}</p>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         {groups.map(({ group, items }) => (
@@ -114,7 +114,7 @@ function Form({ initial, onSave, onDiscard }: { initial: Sel; onSave: (s: Sel) =
 function ReadList({ title, items }: { title: string; items: string[] }) {
   return (
     <section>
-      <h3 className="mb-3 text-base font-bold">{title} <span className="ml-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary">{items.length}</span></h3>
+      <h3 className="mb-3 text-base font-bold">{title} <span className="ml-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-ink">{items.length}</span></h3>
       {items.length === 0 ? <p className="text-muted">None selected.</p> : (
         <ul className="flex flex-wrap gap-2">
           {items.map((a) => { const Icon = amenityIcon(a); return <li key={a} className="inline-flex items-center gap-2 rounded-full bg-background px-3 py-1.5"><Icon size={16} className="text-muted" />{a}</li>; })}

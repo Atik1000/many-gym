@@ -106,7 +106,7 @@ export default function RecoveryCodeModal({ m, mode, onClose }: { m: Messaging; 
         </MotionButton>
       </>}>
       <div className="grid justify-items-center gap-3 text-center">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-50 text-primary">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-50 text-primary-ink">
           {mode === "restore" ? <LuLock size={26} /> : mode === "change" ? <LuKeyRound size={26} /> : <LuShieldCheck size={26} />}
         </span>
         {step === "reset" ? (
@@ -121,7 +121,7 @@ export default function RecoveryCodeModal({ m, mode, onClose }: { m: Messaging; 
           <p className="text-xs text-muted">{locked ? "Too many wrong codes — try again later." : `${m.backup.remaining_attempts} attempt${m.backup.remaining_attempts === 1 ? "" : "s"} before a 30-minute lockout.`}</p>
         )}
         {mode === "restore" && step === "first" && (
-          <button className="text-sm font-semibold text-primary" onClick={() => { setStep("reset"); setFirst(""); setError(""); }}>Forgot your code?</button>
+          <button className="text-sm font-semibold text-primary-ink" onClick={() => { setStep("reset"); setFirst(""); setError(""); }}>Forgot your code?</button>
         )}
         <p className="flex items-center gap-1.5 text-xs text-muted"><LuLock size={12} />Your code never leaves this browser.</p>
       </div>
