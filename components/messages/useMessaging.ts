@@ -37,11 +37,14 @@ import {
   saveMaster, sealBackup, sealFor, supported, type MasterKey, type Reader,
 } from "@/lib/api/e2ee";
 import { backupStatus, changeBackupCode, messageHistory, restoreBackup, saveBackup, type BackupStatus } from "@/lib/api/messaging-keys";
+import { createIndexer, searchMessages, tokensForMessage, tokensForQuery, wordsOf } from "@/lib/api/message-search";
 import { MessagingSocket, type ServerEvent, type SocketStatus, type WireMessage } from "@/lib/api/messaging-socket";
 
 export type Conversation = { id: string; title: string; sub: string; unread: number; targetUserId?: string; targetGymId?: string };
 export type Scope = "personal" | "gym";
 export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean };
+/** One chat in the message-text search results, with the matched messages decrypted for the snippet. */
+export type SearchResult = { conversation: Conversation; total: number; hits: { id: string; text: string | null; at: string; mine: boolean }[] };
 
 const str = (v: unknown) => (v == null ? "" : String(v));
 
@@ -175,6 +178,16 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     return legacyPeer ? openMessage(cipher, nonce, legacyPeer) : null;
   }, [meId]);
 
+  // ---- message search: tokens for what this browser decrypts, kept per person and inbox ----
+  const masterRef = useRef<MasterKey | null>(null);
+  useEffect(() => { masterRef.current = master; }, [master]);
+  const indexerRef = useRef<ReturnType<typeof createIndexer> | null>(null);
+  useEffect(() => {
+    indexerRef.current = meId ? createIndexer(meId, () => masterRef.current?.searchKey ?? null, () => scopeGymRef.current) : null;
+  }, [meId, scopeGym]);
+  const index = (items: { id: string; text: string | null }[]) =>
+    indexerRef.current?.add(items.filter((i): i is { id: string; text: string } => !!i.text));
+
   const loadList = useCallback(async () => {
     setLoading(true);
     try {
@@ -217,6 +230,8 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         // Decrypt against the other party's identity key (for our own echo, that's the peer too).
         const text = await decode(wire, peerKeyRef.current);
         if (id) seenRef.current.add(id);
+        if (mine && pendingRef.current.length && masterRef.current) indexerRef.current?.markSent([id]); // sent with its tokens
+        else index([{ id, text }]);
         setMessages((prev) => {
           // Reconcile our own optimistic copy if its ack hasn't landed yet.
           if (mine && pendingRef.current.length) {
@@ -234,6 +249,8 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         // We're looking at it — tell the server it's read.
         if (!mine) socketRef.current?.markRead(cid);
       } else if (bump && !mine) {
+        // Not on screen, but still searchable: messages to more than one device open without the peer's key.
+        if (isEnvelope(wire.encrypted_keys)) void decode(wire, null).then((text) => index([{ id, text }]));
         // Not the open conversation: raise its unread badge so the list reflects the new message.
         let known = false;
         setList((l) => {
@@ -266,6 +283,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
           const tmp = pendingRef.current.shift();
           if (tmp) {
             if (ack.message_id) seenRef.current.add(ack.message_id);
+            if (ack.message_id && masterRef.current) indexerRef.current?.markSent([ack.message_id]);
             setMessages((prev) => prev.map((m) => (m.id === tmp ? { ...m, id: ack.message_id || tmp, at: ack.sent_at || m.at, pending: false } : m)));
           }
           break;
@@ -540,11 +558,16 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   };
 
   /** Stored rows → bubbles, decrypted with whatever this browser holds. */
-  const toMessages = (rows: Record<string, unknown>[], legacyPeer: string | null) =>
+  const toMessages = async (rows: Record<string, unknown>[], legacyPeer: string | null) => {
+    const out = await decodeRows(rows, legacyPeer);
+    for (const r of rows) if (str(r.id)) seenRef.current.add(str(r.id));
+    index(out);
+    return out;
+  };
+  const decodeRows = (rows: Record<string, unknown>[], legacyPeer: string | null) =>
     Promise.all(rows.map(async (r): Promise<Message> => {
       const text = await decode(r, legacyPeer);
       const id = str(r.id);
-      if (id) seenRef.current.add(id);
       return {
         id: id || crypto.randomUUID(),
         mine: str(r.sender_user_id ?? r.sender_id) === meId,
@@ -626,8 +649,11 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         ...(scopeGym ? gymReadersRef.current : []),
       ];
       const sealed = await sealFor(text, readers);
+      // Blinded words, so this message turns up when its sender searches (nothing readable leaves).
+      const searchTokens = own ? await tokensForMessage(text, own.searchKey) : [];
       const base = {
         ...sealed,
+        ...(searchTokens.length ? { search_tokens: searchTokens } : {}),
         sender_type: (scopeGym ? "gym" : "user") as "gym" | "user",
         sender_device_id: mine.deviceId,
       };
@@ -640,6 +666,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         const saved = await api.messagingConversationsMessagesCreate(active.id, { ...base, sender_gym_id: scopeGym ?? undefined });
         const realId = str((saved as { id?: string })?.id);
         if (realId) seenRef.current.add(realId);
+        if (realId && searchTokens.length) indexerRef.current?.markSent([realId]);
         setMessages((prev) => prev.map((m) => (m.id === tmpId ? { ...m, id: realId || tmpId, pending: false } : m)));
       }
     } catch (e) {
@@ -680,7 +707,56 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     setWanted(userId);
   };
 
+  // ---- search history this browser hasn't indexed: the latest page of each chat, at most twice a day ----
+  useEffect(() => {
+    if (!master || !meId || loading || listScope !== scope || !list.length) return;
+    let live = true;
+    const mark = `manygym.search.backfill.v1:${meId}:${scopeGym ?? "personal"}`;
+    void (async () => {
+      let seen: Record<string, number> = {};
+      try { seen = JSON.parse(localStorage.getItem(mark) ?? "{}") as Record<string, number>; } catch { /* start over */ }
+      for (const c of list) {
+        if (!live) return;
+        if (Date.now() - (seen[c.id] ?? 0) < 12 * 3600_000) continue;
+        try {
+          const page = await messageHistory(c.id, { gymId: scopeGym });
+          // Without the peer's legacy key only multi-device (v2) messages open; v1 ones are simply skipped.
+          index(await decodeRows(page.rows, null));
+          seen[c.id] = Date.now();
+          try { localStorage.setItem(mark, JSON.stringify(seen)); } catch { /* tried again next visit */ }
+        } catch {
+          /* tried again next visit */
+        }
+      }
+    })();
+    return () => { live = false; };
+    // decodeRows/index are recreated every render; this runs when the inbox or the key changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [master, meId, loading, listScope, scope, scopeGym, list.length]);
+
+  /**
+   * Searches message text in this inbox. Needs the search key from the recovery-code backup; returns null
+   * when it isn't on this device (the caller says so), [] when nothing matches.
+   */
+  const searchText = async (query: string, signal?: AbortSignal): Promise<SearchResult[] | null> => {
+    const key = masterRef.current?.searchKey;
+    if (!key) return null;
+    if (!wordsOf(query).length) return [];
+    const hits = await searchMessages(await tokensForQuery(query, key), { gymId: scopeGym, signal });
+    return Promise.all(hits.map(async (h) => {
+      const known = list.find((c) => c.id === h.conversationId);
+      const conversation = known ?? { ...toConversation(h.conversation, meId), id: h.conversationId };
+      const decoded = await decodeRows(h.matches, null);
+      return {
+        conversation,
+        total: Math.max(h.total, decoded.length),
+        hits: decoded.map((d) => ({ id: d.id, text: d.text, at: d.at, mine: d.mine })),
+      };
+    }));
+  };
+
   return {
+    searchText,
     me, meId, gymId, scope, setScope: setChoice,
     list, loading, unread: list.reduce((n, c) => n + c.unread, 0),
     active, messages, busy, hasOlder, loadingOlder, loadOlder, draft, setDraft, peerKey, canSend, peerBackupKey, peerTyping,

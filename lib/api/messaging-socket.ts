@@ -63,6 +63,8 @@ export type SendPayload = {
   sender_device_id?: string;
   encrypted_keys?: Record<string, unknown>;
   sender_type?: "user" | "gym";
+  /** Blinded keyword tokens so the sender can find this message in search (message-search.ts). */
+  search_tokens?: string[];
 };
 
 type Handlers = {

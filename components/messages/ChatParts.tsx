@@ -14,7 +14,8 @@ import { followPeople, onAudienceChange, type FollowPerson } from "@/lib/api/soc
 import CompareKeys from "./CompareKeys";
 import NewMessage from "./NewMessage";
 import RecoveryCodeModal, { type CodeMode } from "./RecoveryCode";
-import type { Conversation, Message, Messaging } from "./useMessaging";
+import type { Conversation, Message, Messaging, SearchResult } from "./useMessaging";
+import { wordsOf } from "@/lib/api/message-search";
 
 const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
 
@@ -156,6 +157,8 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
           )
         ) : m.loading ? (
           <Skeleton size={size} />
+        ) : q ? (
+          <SearchView m={m} query={query} rows={rows} size={size} onPick={onPick} />
         ) : rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-muted">
             <p>{q ? "No conversation matches that." : "No conversations yet."}</p>
@@ -168,28 +171,122 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
           </div>
         ) : (
           <ul className="grid gap-0.5">
-            {rows.map((c) => {
-              const on = m.active?.id === c.id;
-              return (
-                <li key={c.id}>
-                  <button onClick={() => { void m.openConversation(c); onPick?.(c); }} aria-current={on}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${on ? "bg-primary-50" : "hover:bg-background"}`}>
-                    <Avatar name={c.title} size={size} />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate ${c.unread ? "font-bold" : "font-semibold"}`}>{c.title}</span>
-                      <span className={`block truncate text-[13px] ${c.unread ? "font-semibold text-foreground" : "text-muted"}`}>
-                        {c.unread ? `${c.unread} new message${c.unread === 1 ? "" : "s"}` : c.sub || "Conversation"}
-                      </span>
-                    </span>
-                    {c.unread > 0 && <span aria-hidden className="h-3 w-3 shrink-0 rounded-full bg-primary" />}
-                  </button>
-                </li>
-              );
-            })}
+            {rows.map((c) => <ChatRow key={c.id} m={m} c={c} size={size} onPick={onPick} />)}
           </ul>
         )}
       </div>
       <NewMessage m={m} open={composing} onClose={() => setComposing(false)} />
+    </div>
+  );
+}
+
+function ChatRow({ m, c, size, onPick, children }: { m: Messaging; c: Conversation; size: number; onPick?: (c: Conversation) => void; children?: React.ReactNode }) {
+  const on = m.active?.id === c.id;
+  return (
+    <li>
+      <button onClick={() => { void m.openConversation(c); onPick?.(c); }} aria-current={on}
+        className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${on ? "bg-primary-50" : "hover:bg-background"}`}>
+        <Avatar name={c.title} size={size} />
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate ${c.unread ? "font-bold" : "font-semibold"}`}>{c.title}</span>
+          {children ?? (
+            <span className={`block truncate text-[13px] ${c.unread ? "font-semibold text-foreground" : "text-muted"}`}>
+              {c.unread ? `${c.unread} new message${c.unread === 1 ? "" : "s"}` : c.sub || "Conversation"}
+            </span>
+          )}
+        </span>
+        {!children && c.unread > 0 && <span aria-hidden className="h-3 w-3 shrink-0 rounded-full bg-primary" />}
+      </button>
+    </li>
+  );
+}
+
+/** Marks the words of `text` that start with a query word — the same prefix rule the search tokens use. */
+function Highlight({ text, words }: { text: string; words: string[] }) {
+  const parts = text.split(/([\p{L}\p{N}]+)/u);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const w = part.normalize("NFKC").toLowerCase();
+        return words.some((q) => w.startsWith(q)) ? <mark key={i} className="rounded bg-primary-50 px-0.5 font-semibold text-primary-600">{part}</mark> : <span key={i}>{part}</span>;
+      })}
+    </>
+  );
+}
+
+const SEARCH_DELAY = 300;
+
+/**
+ * The chats view while searching: conversations whose name matches, then messages whose text matches
+ * (`useMessaging.searchText`, blinded tokens, so the words never reach the server).
+ */
+function SearchView({ m, query, rows, size, onPick }: { m: Messaging; query: string; rows: Conversation[]; size: number; onPick?: (c: Conversation) => void }) {
+  const words = wordsOf(query);
+  const wordKey = words.join(" ");
+  const [state, setState] = useState<{ key: string; results: SearchResult[] | null; failed: boolean } | null>(null);
+  const search = m.searchText;
+  const searchRef = useRef(search);
+  useEffect(() => { searchRef.current = search; }, [search]);
+
+  useEffect(() => {
+    if (!wordKey) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      searchRef.current(wordKey, ctl.signal)
+        .then((results) => setState({ key: wordKey, results, failed: false }))
+        .catch((e) => { if ((e as Error)?.name !== "AbortError") setState({ key: wordKey, results: [], failed: true }); });
+    }, SEARCH_DELAY);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [wordKey, m.master, m.scope]);
+
+  const done = state?.key === wordKey ? state : null;
+  const results = done?.results ?? [];
+  const noKey = done !== null && done.results === null;
+  const heading = "px-2 pb-1 pt-3 text-[12px] font-bold uppercase tracking-wide text-muted";
+
+  return (
+    <div aria-live="polite">
+      {rows.length > 0 && (
+        <>
+          <h3 className={heading}>Chats</h3>
+          <ul className="grid gap-0.5">{rows.map((c) => <ChatRow key={c.id} m={m} c={c} size={size} onPick={onPick} />)}</ul>
+        </>
+      )}
+      {words.length === 0 ? (
+        rows.length === 0 && <p className="px-4 py-10 text-center text-muted">No conversation matches that.</p>
+      ) : (
+        <>
+          <h3 className={heading}>Messages</h3>
+          {!done ? (
+            <p className="flex items-center gap-2 px-2 py-3 text-[13px] text-muted"><LuSearch size={14} className="animate-pulse" />Searching messages…</p>
+          ) : noKey ? (
+            <p className="px-2 py-3 text-[13px] text-muted">
+              <LuLock size={13} className="mr-1 inline" />
+              {m.keyState === "restore" ? "Enter your recovery code to search message text on this device." : "Set a recovery code to search message text. Your messages are encrypted, so search works from a key only your devices hold."}
+            </p>
+          ) : done.failed ? (
+            <p className="px-2 py-3 text-[13px] text-muted">Couldn&apos;t search messages. Try again in a moment.</p>
+          ) : results.length === 0 ? (
+            <p className="px-2 py-3 text-[13px] text-muted">No messages match that.</p>
+          ) : (
+            <ul className="grid gap-0.5">
+              {results.map((r) => {
+                const first = r.hits.find((h) => h.text) ?? r.hits[0];
+                const more = r.total - 1;
+                return (
+                  <ChatRow key={r.conversation.id} m={m} c={r.conversation} size={size} onPick={onPick}>
+                    <span className="block truncate text-[13px] text-muted">
+                      {first?.mine && "You: "}
+                      {first?.text ? <Highlight text={first.text} words={words} /> : <><LuLock size={11} className="mr-1 inline" />Encrypted message</>}
+                    </span>
+                    {more > 0 && <span className="block text-[12px] text-muted">+{more} more matching message{more === 1 ? "" : "s"}</span>}
+                  </ChatRow>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }
