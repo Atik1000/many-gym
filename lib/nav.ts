@@ -1,4 +1,4 @@
-import { LuMessageSquare as MessageSquare, LuChartColumn as BarChart3, LuCreditCard as CreditCard, LuFileText as FileText, LuHistory as History, LuHouse as Home, LuInbox as Inbox, LuMapPin as MapPin, LuNewspaper as Newspaper, LuSearch as SearchIcon, LuBuilding2 as Building, LuShieldCheck as ShieldCheck, LuStore as Store, LuUserPlus as UserPlus, LuUsers as Users } from "react-icons/lu";
+import { LuMessageSquare as MessageSquare, LuChartColumn as BarChart3, LuCreditCard as CreditCard, LuFileText as FileText, LuHistory as History, LuHouse as Home, LuInbox as Inbox, LuMapPin as MapPin, LuNewspaper as Newspaper, LuSearch as SearchIcon, LuBuilding2 as Building, LuShieldCheck as ShieldCheck, LuStore as Store, LuUserPlus as UserPlus, LuUsers as Users, LuSalad as Salad, LuUtensilsCrossed as Utensils } from "react-icons/lu";
 import type { IconType } from "react-icons";
 
 /**
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { href: "/leads", perm: "View leads", label: "Leads", icon: UserPlus, ready: true },
   { href: "/enquiries", perm: "View enquiries", label: "Enquiries", icon: Inbox, ready: true },
   { href: "/routines", perm: "View templates", label: "Routine Templates", icon: FileText, ready: true },
+  { href: "/diet-plans", perm: "View diet plans", label: "Diet Plans", icon: Utensils, ready: true },
   { href: "/people", perm: "View people", label: "People & Roles", icon: ShieldCheck, ready: true },
   { href: "/activity", perm: "View activity log", label: "Activity Log", icon: History, ready: true },
   { href: "/gyms", label: "Find Gyms", icon: MapPin, ready: true },
@@ -36,6 +37,7 @@ export const PERSONAL_HOME = "/feed";
 /** The menu a person without a gym sees. */
 export const PERSONAL_NAV: NavItem[] = [
   { href: "/feed", label: "Feed", icon: Newspaper, ready: true },
+  { href: "/my-diet", label: "My Diet Plan", icon: Salad, ready: true },
   { href: "/gyms", label: "Find Gyms", icon: MapPin, ready: true },
   { href: "/search", label: "Search", icon: SearchIcon, ready: true },
   { href: "/messages", label: "Messages", icon: MessageSquare, ready: true },
@@ -43,8 +45,8 @@ export const PERSONAL_NAV: NavItem[] = [
 ];
 
 /** Every route that works without a gym. The single source of truth for the gate in AuthProvider. */
-export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/users", "/messages", "/settings", "/create-gym"];
+export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/users", "/messages", "/settings", "/create-gym", "/my-diet"];
 export const isPersonalPath = (pathname: string) => PERSONAL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 // pages reachable without a sidebar entry still need a title for the sidebar header
-export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search" };
+export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/my-diet": "My Diet Plan" };

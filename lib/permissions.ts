@@ -61,6 +61,12 @@ export const PERMISSION_SCOPES: ScopeMap = {
   "Delete templates": "routines:manage",
   "Manage templates": "routines:manage",
 
+  // Diet plans share the routines scopes (the API issues no diet scope): reading plans is routines:read,
+  // writing and publishing them routines:manage, putting a member on one routines:assign.
+  "View diet plans": "routines:read",
+  "Manage diet plans": "routines:manage",
+  "Assign diet plans": "routines:assign",
+
   // Gym profile
   "View gym profile": "gym_profile:read",
   "Edit gym profile": "gym_profile:edit",

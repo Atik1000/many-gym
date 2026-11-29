@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { LuArrowLeft as ArrowLeft, LuEllipsis as MoreHorizontal, LuPencil as Pencil, LuArrowLeft, LuBanknote, LuClipboardList, LuPencil, LuRefreshCw, LuSave, LuTicket, LuUserCheck, LuWandSparkles, LuX } from "react-icons/lu";
 import RoutineEditor from "@/components/routines/RoutineEditor";
 import RoutineViewer from "@/components/routines/RoutineViewer";
+import MemberDiet from "@/components/diet/MemberDiet";
 import { useToast } from "@/components/ui/Toast";
 import { Avatar, ConfirmModal, Dot, Pill, Select } from "@/components/ui/parts";
 import Modal from "@/components/ui/Modal";
@@ -29,7 +30,7 @@ const STATUS_TONE: Record<MemberStatus, "green" | "blue" | "amber" | "gray" | "r
 const PAY_TONE: Record<PaymentStatus, "green" | "amber" | "red"> = { paid: "green", partial: "amber", unpaid: "red" };
 const PAY_LABEL: Record<PaymentStatus, string> = { paid: "Fully paid", partial: "Partially paid", unpaid: "Unpaid" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const TABS = ["Overview", "Memberships", "Payments", "Routine", "Trainer"] as const;
+const TABS = ["Overview", "Memberships", "Payments", "Routine", "Diet", "Trainer"] as const;
 
 /** `GET /users/{id}/followers/` and `/following/` — only available once a member has a user account. */
 function useMemberSocial(userId: string | undefined) {
@@ -327,6 +328,8 @@ export default function MemberDetail() {
           )}
         </section>
       )}
+
+      {tab === "Diet" && <MemberDiet memberId={m.id} firstName={m.firstName} />}
 
       {tab === "Trainer" && (
         <section className={`${card} max-w-xl p-6`}>
