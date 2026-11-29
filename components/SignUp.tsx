@@ -91,7 +91,8 @@ export default function SignUp() {
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <div className="w-full max-w-[460px]">
         <div className="mb-6 flex items-center justify-center gap-2.5 text-[26px] font-extrabold">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#7a5cff] to-primary-600 text-xl text-white">m</span>manygym
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/manygym-logo.svg" alt="Manygym" width={212} height={44} className="brand-logo h-11 w-auto" />
         </div>
 
         {step === "details" ? (

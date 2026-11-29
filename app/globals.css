@@ -40,6 +40,8 @@
 }
 /* The few places that hard-code a light colour instead of using a token. */
 :root[data-theme="dark"] .bg-white { background-color: var(--surface); }
+/* the wordmark is near-black artwork; flip it to light on the dark theme */
+:root[data-theme="dark"] .brand-logo { filter: invert(1); }
 :root[data-theme="dark"] .bg-foreground\/50 { background-color: rgb(0 0 0 / .6); }
 
 @theme inline {

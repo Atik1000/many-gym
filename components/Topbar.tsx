@@ -59,7 +59,8 @@ export default function Topbar() {
     <header className="sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line bg-surface px-4 sm:gap-4 sm:px-7">
       <MotionButton aria-label="Open menu" onClick={() => window.dispatchEvent(new Event(NAV_EVENT))} className="-ml-1 rounded-lg p-2 text-foreground hover:bg-background lg:hidden"><LuMenu size={22} /></MotionButton>
       <Link href={personal ? PERSONAL_HOME : HOME} aria-label="manygym" className="flex items-center text-[22px] font-extrabold">
-        <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-gradient-to-br from-[#7a5cff] to-primary-600 text-lg text-white shadow-[0_6px_14px_-4px_rgba(91,61,245,.6)]">m</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/manygym-mark.svg" alt="" width={34} height={34} className="h-[34px] w-[34px] rounded-[10px]" />
       </Link>
       <GlobalSearch />
       <div className="flex-1" />
