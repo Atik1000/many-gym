@@ -73,14 +73,14 @@ function SourcePost({ post }: { post: Post }) {
       <div className="flex items-center gap-2.5">
         <Avatar name={owner.name} size={32} src={owner.avatar} />
         <div className="min-w-0">
-          <b className="block truncate text-[14px]">{owner.id ? <Link href={owner.kind === "gym" ? `/gyms/${owner.id}` : `/users/${owner.id}`} className="hover:underline">{owner.name}</Link> : owner.name}</b>
-          <small className="flex items-center gap-1.5 text-muted">
+          <b className="block truncate text-[16px]">{owner.id ? <Link href={owner.kind === "gym" ? `/gyms/${owner.id}` : `/users/${owner.id}`} className="hover:underline">{owner.name}</Link> : owner.name}</b>
+          <small className="flex items-center gap-1.5 text-[13px] text-muted">
             {owner.kind === "gym" && post.author?.name && <><span className="truncate">{post.author.name}</span> · </>}
             {timeAgo(post.createdAt)} · <Privacy size={12} aria-label={PRIVACY_LABEL[privacyOf(post)]} />
           </small>
         </div>
       </div>
-      {post.text && <p className="my-2.5 whitespace-pre-wrap text-[15px]">{post.text}</p>}
+      {post.text && <p className="my-2.5 whitespace-pre-wrap text-[16px] leading-relaxed">{post.text}</p>}
       <div className={post.text ? "" : "mt-2.5"}><Media items={post.media} account="" postId={post.id} internal={false} /></div>
     </div>
   );
@@ -163,7 +163,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
       <div className="flex items-center gap-3">
         {own && owner.kind === "gym" ? <Logo /> : <Avatar name={owner.name} size={44} src={owner.avatar} />}
         <div className="min-w-0">
-          <b className="flex flex-wrap items-center gap-x-2">
+          <b className="flex flex-wrap items-center gap-x-2 text-[17px] leading-snug">
             {own && owner.kind === "gym"
               ? <span className="truncate">{gym?.overview.name ?? owner.name}</span>
               : owner.id
@@ -171,10 +171,10 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
                 : <span className="truncate">{owner.name}</span>}
             {post.isRepost && <span className="inline-flex items-center gap-1 text-[13px] font-normal text-muted"><LuRepeat2 size={14} />shared a post</span>}
           </b>
-          <small className="flex flex-wrap items-center gap-x-1.5 text-muted">
+          <small className="flex flex-wrap items-center gap-x-1.5 text-[14px] text-muted">
             {/* A gym post names the person who wrote it; a personal post's author is already the title. */}
             {owner.kind === "gym" && post.author?.name && <><span className="text-foreground">{post.author.name}</span> · </>}
-            {own ? <Link href={link} className="hover:underline" title="Open post">{timeAgo(post.createdAt)}</Link> : <span>{timeAgo(post.createdAt)}</span>} · <Privacy size={12} /> {PRIVACY_LABEL[privacy]}
+            {own ? <Link href={link} className="hover:underline" title="Open post">{timeAgo(post.createdAt)}</Link> : <span>{timeAgo(post.createdAt)}</span>} · <Privacy size={14} /> {PRIVACY_LABEL[privacy]}
           </small>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -202,13 +202,13 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
         </div>
       </div>
 
-      {post.text && <p className="my-3 whitespace-pre-wrap text-[15px]">{post.text}</p>}
+      {post.text && <p className="my-3 whitespace-pre-wrap text-[16px] leading-relaxed">{post.text}</p>}
       <div className={post.text ? "" : post.media.length ? "mt-3" : ""}><Media items={post.media} account={account} postId={post.id} internal={own} /></div>
       {post.isRepost && (post.source
         ? <SourcePost post={post.source} />
         : <p className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-line bg-background px-3 py-3 text-muted"><LuCircleDashed size={16} />This post is no longer available. It may have been deleted, or its audience changed.</p>)}
 
-      <div ref={watchReactions} className="mt-1 flex justify-between border-b border-line py-2.5 text-[13px] text-muted">
+      <div ref={watchReactions} className="mt-1 flex justify-between border-b border-line py-2.5 text-[14px] text-muted">
         <ReactionSummaryChip state={reactions} />
         <span className="ml-auto flex gap-3">
           <button onClick={() => setShowComments((v) => !v)} aria-expanded={showComments} className="hover:underline">{commentCount} comment{commentCount === 1 ? "" : "s"}</button>

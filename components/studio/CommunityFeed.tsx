@@ -21,8 +21,10 @@ import { PostCard } from "./Feed";
  * `top`: posts the reader just published, shown first straight away. Once the feed's own copy of one loads, the
  * feed's copy is dropped so it never appears twice.
  */
-export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEdit, onTopDelete }: {
+export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEdit, onTopDelete, searchable = true }: {
   feedType: FeedType;
+  /** Home leaves the search box out: the top bar's Search covers it. */
+  searchable?: boolean;
   top?: Post[];
   onTopChange?: (p: Post) => void;
   onTopEdit?: (p: Post) => void;
@@ -98,10 +100,10 @@ export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEd
   const first = page === 0 && loading;
   return (
     <div>
-      <label className="relative mt-4 block">
+      {searchable && <label className="relative mt-4 block">
         <LuSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input type="search" className={`${input} pl-10`} placeholder="Search posts, gyms or people…" aria-label={`Search ${tab.label}`} maxLength={200} value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
+      </label>}
 
       {first && <div className={`${card} mt-4 h-40 animate-pulse`} />}
       {error && (

@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * A person's home when they aren't running a gym: stories, then the community feed — everyone they follow,
- * the gyms they belong to, and public posts. The Studio shows the same tabs next to a gym's own wall; this is
- * that feed without the wall, which needs a gym.
+ * A person's home when they aren't running a gym: stories, the composer, then the "For you" feed — everyone they follow,
+ * the gyms they belong to, and public posts. No tabs or search box here: the top bar has Search, and the Studio
+ * still offers the other feeds next to a gym's own wall.
  */
-import Link from "next/link";
 import { useState } from "react";
-import { LuImage, LuMapPin, LuSearch } from "react-icons/lu";
+import { LuImage } from "react-icons/lu";
 import CommunityFeed from "@/components/studio/CommunityFeed";
 import { Composer, type PostDraft } from "@/components/studio/Feed";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
@@ -17,13 +16,11 @@ import { ApiError, mediaUrl } from "@/lib/api/http";
 import type { Post } from "@/lib/posts";
 import Stories from "@/components/studio/Stories";
 import { useAuth } from "@/components/AuthProvider";
-import { FEED_TABS, type FeedType } from "@/lib/api/feed";
 import { btnGhost, btnPrimary, card } from "@/lib/ui";
 
 export default function PersonalFeed() {
   const { user, me } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState<FeedType>("all");
   // Composer: `null` closed; `editing` null for a new post.
   const [composer, setComposer] = useState<{ key: number; editing: Post | null } | null>(null);
   // What this person published (or edited) here, shown at the top of the feed right away.
@@ -57,15 +54,6 @@ export default function PersonalFeed() {
   };
   return (
     <div className="mx-auto grid max-w-[720px] gap-4">
-      <section className={`${card} flex flex-wrap items-center gap-3 p-4`}>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-bold">{user?.name ? `Hi, ${user.name.split(" ")[0]}` : "Welcome"}</h2>
-          <p className="text-muted">Find a gym to join and people to follow — their posts show up here.</p>
-        </div>
-        <Link href="/gyms" className={btnGhost}><LuMapPin size={17} />Find gyms</Link>
-        <Link href="/search?tab=people" className={btnGhost}><LuSearch size={17} />Find people</Link>
-      </section>
-
       <Stories />
 
       {user && (
@@ -84,13 +72,7 @@ export default function PersonalFeed() {
       )}
 
       <section>
-        <div role="tablist" aria-label="Feed" className={`${card} flex gap-1 overflow-x-auto p-1.5`}>
-          {FEED_TABS.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-              className={`whitespace-nowrap rounded-lg px-3.5 py-2 font-semibold ${tab === t.key ? "bg-primary-50 text-primary-ink" : "text-muted hover:bg-background hover:text-foreground"}`}>{t.label}</button>
-          ))}
-        </div>
-        <CommunityFeed key={tab} feedType={tab} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
+        <CommunityFeed feedType="all" searchable={false} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
       </section>
 
       {composer && <Composer key={composer.key} editing={composer.editing} onClose={() => setComposer(null)} onSave={save} />}

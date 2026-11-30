@@ -116,3 +116,15 @@ div.absolute.shadow-xl { animation: pop .14s ease-out; transform-origin: top rig
   table.rt tbody tr:nth-child(4) { animation-delay: 120ms; } table.rt tbody tr:nth-child(5) { animation-delay: 160ms; }
   table.rt tbody tr:nth-child(n+6) { animation-delay: 200ms; }
 }
+
+/*
+ * The page column never moves when the sidebar opens or collapses. It sits where it would with the sidebar
+ * collapsed (centred in the window to the right of the 84px rail), and the open sidebar (280px, fixed) slides
+ * over the free space beside it. On narrower windows the column gets narrower to leave room for the open
+ * sidebar, instead of shifting: 280 - 84 = 196px is kept free on each side.
+ */
+.page-column { margin-inline: auto; width: 100%; max-width: 1240px; }
+@media (min-width: 64rem) {
+  .page-shell { padding-left: 84px; }
+  .page-column { max-width: min(1240px, calc(100% - 392px)); }
+}

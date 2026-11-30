@@ -85,13 +85,13 @@ function MyGyms({ collapsed }: { collapsed?: boolean }) {
   };
   return (
     <section aria-label="My Gyms" className="flex flex-col gap-1">
-      {!collapsed && <h3 className="px-3 pb-1 text-[17px] font-semibold text-foreground/40">My Gyms</h3>}
+      {!collapsed && <h3 className="px-3 text-[17px] font-semibold text-foreground/40">My Gyms</h3>}
       {gyms.map((g) => {
         const current = !personal && g.id === me?.gymId;
         const role = g.isOwner ? "Owner" : g.role || "Member";
         return (
           <button key={g.id} type="button" onClick={() => void open(g.id)} disabled={busy !== null} title={collapsed ? `${g.name} · ${role}` : undefined} aria-current={current ? "true" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors disabled:opacity-60 ${collapsed ? "justify-center" : ""} ${current ? "bg-primary-50" : "hover:bg-background"}`}>
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors disabled:opacity-60 ${collapsed ? "justify-center" : ""} ${current ? "bg-primary-50" : "hover:bg-background"}`}>
             <GymLogo name={g.name} url={logos[g.id]} size={collapsed ? 40 : 44} />
             {!collapsed && (
               <span className="min-w-0">
@@ -165,7 +165,7 @@ export default function Sidebar() {
   return (
     <>
       <motion.aside initial={false} animate={{ width: collapsed ? 84 : 280 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
-        className="sticky top-[60px] hidden h-[calc(100vh-60px)] shrink-0 flex-col gap-6 overflow-hidden bg-surface px-4 pb-4 pt-6 lg:flex">
+        className="fixed left-0 top-[60px] z-30 hidden h-[calc(100vh-60px)] flex-col gap-6 overflow-hidden bg-surface px-4 pb-4 pt-6 lg:flex">
         <NavContent group="desktop" collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
       </motion.aside>
       <AnimatePresence>
