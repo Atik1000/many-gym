@@ -19,6 +19,11 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # PageProps / LayoutProps are global types Next.js generates (into .next/types) during dev or build.
+      # A fresh checkout has neither, so generate them before tsc runs.
+      - name: Generate route types
+        run: npx next typegen
+
       # Each check is its own step, so a red build names what actually broke.
       - name: Typecheck
         run: npx tsc --noEmit
