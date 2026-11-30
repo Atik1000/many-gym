@@ -41,7 +41,7 @@ export const PERSONAL_HOME = "/feed";
 export const PERSONAL_NAV: NavItem[] = [
   { href: "/users/me", label: "Profile", icon: ProfileIcon, ready: true },
   { href: "/my-routine", label: "My Routine", icon: MyRoutineIcon, ready: false },
-  { href: "/find-people", label: "People", icon: PeopleIcon, ready: true },
+  { href: "/search?tab=people", label: "People", icon: PeopleIcon, ready: true },
   { href: "/gyms", label: "Find Gyms", icon: FindGymsIcon, ready: true },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MotionButton } from "@/components/ui/Motion";
@@ -106,14 +106,22 @@ function MyGyms({ collapsed }: { collapsed?: boolean }) {
   );
 }
 
+/** Whether a menu link is the current page. A link with a query (People is `/search?tab=people`) must match it too. */
+function isCurrent(href: string, pathname: string, params: URLSearchParams) {
+  const [path, query] = href.split("?");
+  if (!(pathname === path || pathname.startsWith(path + "/"))) return false;
+  return !query || [...new URLSearchParams(query)].every(([k, v]) => params.get(k) === v);
+}
+
 function NavContent({ group, onNavigate, collapsed, onToggle }: { group: string; onNavigate?: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const pathname = usePathname();
+  const params = useSearchParams();
   const { ready, can, personal, user } = useAuth();
   // A person without a gym gets the personal menu. Otherwise hide sections the role can't view (show
   // everything until the role has loaded to avoid a flash).
   const visible = (personal ? PERSONAL_NAV : NAV.filter((n) => !ready || !n.perm || can(n.perm)))
     .map((n) => (n.href === "/users/me" ? { ...n, href: user ? `/users/${user.id}` : "/settings" } : n));
-  const title = [...visible, ...NAV].find((n) => pathname === n.href || pathname.startsWith(n.href + "/"))?.label ?? EXTRA_TITLES[Object.keys(EXTRA_TITLES).find((k) => pathname.startsWith(k)) ?? ""] ?? "";
+  const title = [...visible, ...NAV].find((n) => isCurrent(n.href, pathname, params))?.label ?? EXTRA_TITLES[Object.keys(EXTRA_TITLES).find((k) => pathname.startsWith(k)) ?? ""] ?? "";
   return (
     <>
       <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between gap-2 pl-3"}`}>
@@ -128,7 +136,7 @@ function NavContent({ group, onNavigate, collapsed, onToggle }: { group: string;
       <div className="-mx-1 flex flex-1 flex-col gap-6 overflow-y-auto px-1" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate?.(); }}>
         <nav aria-label="Sections" className="flex flex-col gap-1.5">
           {visible.map((item) => (
-            <Item key={item.label} group={group} collapsed={collapsed} item={item} active={item.ready && (pathname === item.href || pathname.startsWith(item.href + "/"))} />
+            <Item key={item.label} group={group} collapsed={collapsed} item={item} active={item.ready && isCurrent(item.href, pathname, params)} />
           ))}
         </nav>
         <MyGyms collapsed={collapsed} />
