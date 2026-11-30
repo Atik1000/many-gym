@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Topbar />
         </Suspense>
         <div className="flex">
-          <Suspense fallback={<aside className="hidden w-[250px] shrink-0 border-r border-line bg-surface lg:block" />}>
+          <Suspense fallback={<aside className="hidden w-[280px] shrink-0 bg-surface lg:block" />}>
             <Sidebar />
           </Suspense>
           <main className="mx-auto min-w-0 max-w-[1240px] flex-1 px-4 pb-12 pt-5 sm:px-8 sm:pt-6 xl:px-14">

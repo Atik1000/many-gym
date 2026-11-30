@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { HOME, PERSONAL_HOME } from "@/lib/nav";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
@@ -10,9 +10,9 @@ import { useToast } from "@/components/ui/Toast";
 import { resetDemoData, useGym } from "@/lib/api";
 import { enterPersonal, switchAccount } from "@/lib/auth";
 import { mediaUrl } from "@/lib/api/http";
+import { readUnreadConversations, subscribeUnreadConversations } from "@/lib/api/messaging-inbox";
 import type { IconType } from "react-icons";
-import { LuArrowLeft, LuBuilding2, LuCheck, LuChevronRight, LuLogOut, LuMenu, LuRefreshCw, LuRotateCcw, LuSettings, LuUser, LuUserPlus, LuUsers } from "react-icons/lu";
-import GlobalSearch from "@/components/shell/GlobalSearch";
+import { LuArrowLeft, LuBuilding2, LuCheck, LuChevronRight, LuDumbbell, LuHouse, LuLogOut, LuMessageCircle, LuSearch, LuMenu, LuRefreshCw, LuRotateCcw, LuSettings, LuUser, LuUserPlus, LuUsers } from "react-icons/lu";
 import Notifications from "@/components/shell/Notifications";
 import { MotionButton } from "@/components/ui/Motion";
 import { NAV_EVENT } from "@/components/Sidebar";
@@ -46,6 +46,16 @@ export default function Topbar() {
   // already, and has nothing to switch out of.
   const inGym = !personal && !!me?.gymId;
   const myPic = mediaUrl(me?.avatarUrl);
+  const pathname = usePathname();
+  const unread = useSyncExternalStore(subscribeUnreadConversations, readUnreadConversations, () => 0);
+  useUnreadTitle(unread);
+  const home = personal ? PERSONAL_HOME : HOME;
+  const tabs: { href: string; label: string; icon: IconType; match: string[] }[] = [
+    { href: home, label: "Home", icon: LuHouse, match: [home] },
+    { href: "/messages", label: "Messages", icon: LuMessageCircle, match: ["/messages"] },
+    { href: "/search", label: "Search", icon: LuSearch, match: ["/search", "/find-people"] },
+    { href: "/gyms", label: "My Gyms", icon: LuDumbbell, match: ["/gyms"] },
+  ];
   const ownProfile = (size: number) => (
     <button role="menuitem" disabled={switching} onClick={() => void goPersonal()} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-background disabled:opacity-60">
       <span className="relative">
@@ -56,14 +66,36 @@ export default function Topbar() {
     </button>
   );
   return (
-    <header className="sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line bg-surface px-4 sm:gap-4 sm:px-7">
-      <MotionButton aria-label="Open menu" onClick={() => window.dispatchEvent(new Event(NAV_EVENT))} className="-ml-1 rounded-lg p-2 text-foreground hover:bg-background lg:hidden"><LuMenu size={22} /></MotionButton>
-      <Link href={personal ? PERSONAL_HOME : HOME} aria-label="manygym" className="flex items-center text-[22px] font-extrabold">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/manygym-mark.svg" alt="" width={34} height={34} className="h-[34px] w-[34px] rounded-[10px]" />
-      </Link>
-      <GlobalSearch />
-      <div className="flex-1" />
+    <header className="sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-7">
+      <div className="flex flex-1 items-center gap-1 sm:gap-3">
+        <MotionButton aria-label="Open menu" onClick={() => window.dispatchEvent(new Event(NAV_EVENT))} className="rounded-lg p-2 text-foreground hover:bg-background lg:hidden"><LuMenu size={22} /></MotionButton>
+        <Link href={home} aria-label="manygym home" className="flex shrink-0 items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/manygym-mark.svg" alt="" width={38} height={38} className="h-[38px] w-[38px] rounded-[11px]" />
+        </Link>
+      </div>
+      {/* The same four destinations in the gym panel and the personal app; only where Home lands differs. */}
+      <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3 lg:gap-10">
+        {tabs.map(({ href, label, icon: Icon, match }) => {
+          const on = match.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+          return (
+            <Link key={label} href={href} aria-label={label} aria-current={on ? "page" : undefined}
+              className={`flex min-w-[44px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition-colors sm:min-w-[76px] sm:px-3 ${on ? "bg-primary-50 text-foreground" : "text-foreground hover:bg-background"}`}>
+              <span className="relative">
+                <Icon size={22} strokeWidth={on ? 2.2 : 1.8} />
+                {href === "/messages" && unread > 0 && (
+                  <span aria-label={`${unread} unread conversation${unread === 1 ? "" : "s"}`}
+                    className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-surface bg-bad px-1 text-[10px] font-bold leading-none text-white">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
+              </span>
+              <span className={`hidden text-[13px] leading-4 sm:block ${on ? "font-bold" : "font-semibold"}`}>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
       <Notifications />
       <div className="relative">
         <button onClick={() => { setView("main"); setOpen((v) => !v); }} aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} className="rounded-full ring-2 ring-transparent transition-shadow hover:ring-line">
@@ -151,6 +183,7 @@ export default function Topbar() {
           </>
         )}
       </div>
+      </div>
     </header>
   );
 }
@@ -167,4 +200,29 @@ function GymAvatar({ url, name, size }: { url?: string; name: string; size: numb
   // eslint-disable-next-line @next/next/no-img-element
   if (url) return <img src={url} alt="" style={{ width: size, height: size }} className="shrink-0 rounded-full object-cover ring-1 ring-black/5" />;
   return <Avatar name={name || "Gym"} size={size} src="" />;
+}
+
+const BADGE_TITLE = /^Manygym \(\d+\)$/;
+
+/**
+ * "Manygym (3)" in the browser tab while 3 inbox conversations have something new; the page's own title
+ * otherwise. Next.js rewrites <title> on every navigation, so the badge is put back whenever it does.
+ */
+function useUnreadTitle(n: number) {
+  useEffect(() => {
+    let base = BADGE_TITLE.test(document.title) ? "" : document.title;
+    const apply = () => {
+      const t = document.title;
+      if (!BADGE_TITLE.test(t)) base = t;
+      const want = n > 0 ? `Manygym (${n})` : base || t;
+      if (t !== want) document.title = want;
+    };
+    apply();
+    const watch = new MutationObserver(apply);
+    watch.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => {
+      watch.disconnect();
+      if (BADGE_TITLE.test(document.title) && base) document.title = base;
+    };
+  }, [n]);
 }

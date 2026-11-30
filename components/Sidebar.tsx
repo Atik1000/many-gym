@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MotionButton } from "@/components/ui/Motion";
-import { LuPanelLeftClose, LuPanelLeftOpen, LuX } from "react-icons/lu";
-import { NAV, PERSONAL_NAV, EXTRA_TITLES, type NavItem } from "@/lib/nav";
-import { Avatar } from "@/components/ui/parts";
-import { useGym } from "@/lib/api";
+import { LuX } from "react-icons/lu";
+import { CollapseSidebarIcon } from "@/components/icons/SidebarIcons";
+import { HOME, NAV, PERSONAL_NAV, EXTRA_TITLES, type NavItem } from "@/lib/nav";
+import { useToast } from "@/components/ui/Toast";
+import { publicGym } from "@/lib/api/discover";
+import { mediaUrl } from "@/lib/api/http";
+import { switchAccount } from "@/lib/auth";
 import { useAuth } from "@/components/AuthProvider";
 
 // collapsed state is remembered per browser; a tiny external store keeps SSR markup stable
@@ -20,67 +23,116 @@ const setCollapsed = (v: boolean) => { try { localStorage.setItem(COLLAPSE_KEY, 
 
 function Item({ item, active, group, collapsed }: { item: NavItem; active: boolean; group: string; collapsed?: boolean }) {
   const Icon = item.icon;
-  const cls = `relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 font-medium ${collapsed ? "justify-center" : ""} transition-colors ${
-    active ? "font-semibold text-primary-ink" : "text-[#3b3e55] hover:bg-background"
-  } ${item.ready ? "" : "cursor-not-allowed opacity-60"}`;
+  const cls = `relative flex items-center gap-4 rounded-xl px-3 py-3 text-[17px] ${collapsed ? "justify-center" : ""} transition-colors ${
+    active ? "font-semibold text-foreground" : "font-medium text-foreground hover:bg-background"
+  } ${item.ready ? "" : "cursor-not-allowed opacity-50"}`;
   const inner = (
     <>
-      {active && (
-        <>
-          <motion.span layoutId={`nav-active-${group}`} className="absolute inset-0 rounded-[10px] bg-primary-50" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-          <motion.span layoutId={`nav-bar-${group}`} className="absolute -left-3.5 top-2 h-[calc(100%-16px)] w-1 rounded-r-full bg-primary" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-        </>
-      )}
-      <motion.span className="relative flex items-center gap-3" whileHover={item.ready ? { x: 2 } : undefined} transition={{ type: "spring", stiffness: 500, damping: 30 }}>
-        <Icon size={20} strokeWidth={1.8} className="shrink-0" />
-        {!collapsed && item.label}
+      {active && <motion.span layoutId={`nav-active-${group}`} className="absolute inset-0 rounded-xl bg-primary-50" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+      <motion.span className="relative flex items-center gap-4" whileHover={item.ready ? { x: 2 } : undefined} transition={{ type: "spring", stiffness: 500, damping: 30 }}>
+        <Icon size={24} strokeWidth={1.75} className="shrink-0" />
+        {!collapsed && <span className="truncate">{item.label}</span>}
       </motion.span>
     </>
   );
   return item.ready ? (
     <Link href={item.href} title={collapsed ? item.label : undefined} aria-label={item.label} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link>
   ) : (
-    <span className={cls} title="Coming soon">{inner}</span>
+    <span className={cls} title={`${item.label} · coming soon`} aria-disabled>{inner}</span>
+  );
+}
+
+// Gym logos come from each gym's public page; /auth/me/ only lists ids, names and roles. Cached for the session.
+const logoCache = new Map<string, Promise<string | null>>();
+const logoOf = (id: string) => {
+  let p = logoCache.get(id);
+  if (!p) { p = publicGym(id).then((g) => mediaUrl(g.profile_picture_url) || null, () => null); logoCache.set(id, p); }
+  return p;
+};
+function useGymLogos(ids: string[]) {
+  const [logos, setLogos] = useState<Record<string, string | null>>({});
+  const key = ids.join(",");
+  useEffect(() => {
+    let live = true;
+    for (const id of key ? key.split(",") : []) void logoOf(id).then((url) => { if (live) setLogos((m) => (m[id] === url ? m : { ...m, [id]: url })); });
+    return () => { live = false; };
+  }, [key]);
+  return logos;
+}
+
+function GymLogo({ name, url, size }: { name: string; url?: string | null; size: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (url) return <img src={url} alt="" style={{ width: size, height: size }} className="shrink-0 rounded-xl object-cover ring-1 ring-black/5" />;
+  const initials = name.replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean)[0]?.slice(0, 3).toUpperCase() || "GYM";
+  return <span style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-xl bg-[#2b2f2b] text-[12px] font-bold text-white">{initials}</span>;
+}
+
+/** "My Gyms": every gym this account is connected to. Choosing one opens the gym panel for it. */
+function MyGyms({ collapsed }: { collapsed?: boolean }) {
+  const { me, personal } = useAuth();
+  const router = useRouter();
+  const toast = useToast();
+  const gyms = me?.accessibleGyms ?? [];
+  const logos = useGymLogos(gyms.map((g) => g.id));
+  const [busy, setBusy] = useState<string | null>(null);
+  if (gyms.length === 0) return null;
+  const open = async (id: string) => {
+    if (!personal && id === me?.gymId) { router.push(HOME); return; }
+    setBusy(id);
+    const ok = await switchAccount(id);
+    setBusy(null);
+    if (ok) router.replace(HOME); else toast("Couldn't open that gym");
+  };
+  return (
+    <section aria-label="My Gyms" className="flex flex-col gap-1">
+      {!collapsed && <h3 className="px-3 pb-1 text-[17px] font-semibold text-foreground/40">My Gyms</h3>}
+      {gyms.map((g) => {
+        const current = !personal && g.id === me?.gymId;
+        const role = g.isOwner ? "Owner" : g.role || "Member";
+        return (
+          <button key={g.id} type="button" onClick={() => void open(g.id)} disabled={busy !== null} title={collapsed ? `${g.name} · ${role}` : undefined} aria-current={current ? "true" : undefined}
+            className={`flex items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors disabled:opacity-60 ${collapsed ? "justify-center" : ""} ${current ? "bg-primary-50" : "hover:bg-background"}`}>
+            <GymLogo name={g.name} url={logos[g.id]} size={collapsed ? 40 : 44} />
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block truncate text-[16px] font-medium">{g.name}</span>
+                <span className="block truncate text-[14px] text-muted">{busy === g.id ? "Opening…" : role}</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </section>
   );
 }
 
 function NavContent({ group, onNavigate, collapsed, onToggle }: { group: string; onNavigate?: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const pathname = usePathname();
   const { ready, can, personal, user } = useAuth();
-  const [gym] = useGym();
   // A person without a gym gets the personal menu. Otherwise hide sections the role can't view (show
   // everything until the role has loaded to avoid a flash).
-  const visible = personal ? PERSONAL_NAV : NAV.filter((n) => !ready || !n.perm || can(n.perm));
-  const title = [...NAV, ...PERSONAL_NAV].find((n) => pathname === n.href || pathname.startsWith(n.href + "/"))?.label ?? EXTRA_TITLES[Object.keys(EXTRA_TITLES).find((k) => pathname.startsWith(k)) ?? ""] ?? "";
-  const Toggle = collapsed ? LuPanelLeftOpen : LuPanelLeftClose;
+  const visible = (personal ? PERSONAL_NAV : NAV.filter((n) => !ready || !n.perm || can(n.perm)))
+    .map((n) => (n.href === "/users/me" ? { ...n, href: user ? `/users/${user.id}` : "/settings" } : n));
+  const title = [...visible, ...NAV].find((n) => pathname === n.href || pathname.startsWith(n.href + "/"))?.label ?? EXTRA_TITLES[Object.keys(EXTRA_TITLES).find((k) => pathname.startsWith(k)) ?? ""] ?? "";
   return (
     <>
-      <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between gap-2 px-2"}`}>
-        {!collapsed && <h2 className="truncate text-[22px] font-extrabold">{title}</h2>}
+      <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between gap-2 pl-3"}`}>
+        {!collapsed && <h2 className="truncate text-[26px] font-extrabold leading-tight">{title}</h2>}
         {onToggle && (
           <MotionButton aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={onToggle}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background text-foreground hover:bg-line"><Toggle size={19} /></MotionButton>
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background text-foreground hover:bg-line">
+            <CollapseSidebarIcon size={20} className={collapsed ? "-scale-x-100" : undefined} />
+          </MotionButton>
         )}
       </div>
-      {personal ? (
-        // No gym to show — this is the person's own space.
-        <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : "px-2"}`} title={collapsed ? user?.name : undefined}>
-          <Avatar name={user?.name || "You"} size={36} src="" />
-          {!collapsed && <span className="min-w-0"><span className="block truncate font-semibold">{user?.name ?? "You"}</span><span className="block truncate text-xs text-muted">Personal account</span></span>}
-        </div>
-      ) : (
-        <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : "px-2"}`} title={collapsed ? gym?.overview.name : undefined}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {gym?.overview.profileUrl ? <img src={gym.overview.profileUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-full bg-background" />}
-          {!collapsed && <span className="truncate font-semibold">{gym?.overview.name ?? "Your gym"}</span>}
-        </div>
-      )}
-      <div className="border-t border-line" />
-      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate?.(); }}>
-        {visible.map((item) => (
-          <Item key={item.href} group={group} collapsed={collapsed} item={item} active={pathname === item.href || pathname.startsWith(item.href + "/")} />
-        ))}
-      </nav>
+      <div className="-mx-1 flex flex-1 flex-col gap-6 overflow-y-auto px-1" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onNavigate?.(); }}>
+        <nav aria-label="Sections" className="flex flex-col gap-1.5">
+          {visible.map((item) => (
+            <Item key={item.label} group={group} collapsed={collapsed} item={item} active={item.ready && (pathname === item.href || pathname.startsWith(item.href + "/"))} />
+          ))}
+        </nav>
+        <MyGyms collapsed={collapsed} />
+      </div>
     </>
   );
 }
@@ -104,17 +156,17 @@ export default function Sidebar() {
   }, [open]);
   return (
     <>
-      <motion.aside initial={false} animate={{ width: collapsed ? 76 : 250 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
-        className="sticky top-[60px] hidden h-[calc(100vh-60px)] shrink-0 flex-col gap-3.5 overflow-hidden border-r border-line bg-surface p-3.5 pt-4 lg:flex">
+      <motion.aside initial={false} animate={{ width: collapsed ? 84 : 280 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
+        className="sticky top-[60px] hidden h-[calc(100vh-60px)] shrink-0 flex-col gap-6 overflow-hidden bg-surface px-4 pb-4 pt-6 lg:flex">
         <NavContent group="desktop" collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
       </motion.aside>
       <AnimatePresence>
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <motion.div className="absolute inset-0 bg-foreground/50 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside role="dialog" aria-modal aria-label="Menu" className="absolute inset-y-0 left-0 flex w-[270px] max-w-[85vw] flex-col gap-3.5 bg-surface p-3.5 pt-5 shadow-2xl"
+            <motion.aside role="dialog" aria-modal aria-label="Menu" className="absolute inset-y-0 left-0 flex w-[290px] max-w-[85vw] flex-col gap-6 bg-surface px-4 pb-4 pt-6 shadow-2xl"
               initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }}>
-              <MotionButton aria-label="Close menu" onClick={() => setOpen(false)} className="absolute right-3 top-4 rounded-lg p-1.5 text-muted hover:bg-background"><LuX size={20} /></MotionButton>
+              <MotionButton aria-label="Close menu" onClick={() => setOpen(false)} className="absolute right-3 top-7 rounded-lg p-1.5 text-muted hover:bg-background"><LuX size={20} /></MotionButton>
               <NavContent group="mobile" onNavigate={() => setOpen(false)} />
             </motion.aside>
           </div>

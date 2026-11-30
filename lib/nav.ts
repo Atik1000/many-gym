@@ -1,5 +1,6 @@
-import { LuMessageSquare as MessageSquare, LuChartColumn as BarChart3, LuCreditCard as CreditCard, LuFileText as FileText, LuHistory as History, LuHouse as Home, LuInbox as Inbox, LuMapPin as MapPin, LuNewspaper as Newspaper, LuSearch as SearchIcon, LuBuilding2 as Building, LuShieldCheck as ShieldCheck, LuStore as Store, LuUserPlus as UserPlus, LuUsers as Users, LuSalad as Salad, LuUtensilsCrossed as Utensils } from "react-icons/lu";
-import type { IconType } from "react-icons";
+import { LuChartColumn as BarChart3, LuCreditCard as CreditCard, LuFileText as FileText, LuHistory as History, LuHouse as Home, LuInbox as Inbox, LuShieldCheck as ShieldCheck, LuStore as Store, LuUserPlus as UserPlus, LuUsers as Users, LuUtensilsCrossed as Utensils } from "react-icons/lu";
+import type { ComponentType } from "react";
+import { FindGymsIcon, MyRoutineIcon, PeopleIcon, ProfileIcon } from "@/components/icons/SidebarIcons";
 
 /**
  * Where a signed-in person lands. `/` server-redirects here, but a client-side router.replace("/")
@@ -7,7 +8,7 @@ import type { IconType } from "react-icons";
  */
 export const HOME = "/studio";
 
-export type NavItem = { href: string; label: string; icon: IconType; ready: boolean; perm?: string };
+export type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string; strokeWidth?: number | string; className?: string }>; ready: boolean; perm?: string };
 
 // `ready` = page is built; unbuilt items render but don't navigate yet.
 export const NAV: NavItem[] = [
@@ -22,9 +23,7 @@ export const NAV: NavItem[] = [
   { href: "/diet-plans", perm: "View diet plans", label: "Diet Plans", icon: Utensils, ready: true },
   { href: "/people", perm: "View people", label: "People & Roles", icon: ShieldCheck, ready: true },
   { href: "/activity", perm: "View activity log", label: "Activity Log", icon: History, ready: true },
-  { href: "/gyms", label: "Find Gyms", icon: MapPin, ready: true },
-  { href: "/search", label: "Search", icon: SearchIcon, ready: true },
-  { href: "/messages", label: "Messages", icon: MessageSquare, ready: true },
+  { href: "/gyms", label: "Find Gyms", icon: FindGymsIcon, ready: true },
 ];
 
 /**
@@ -34,14 +33,16 @@ export const NAV: NavItem[] = [
  */
 export const PERSONAL_HOME = "/feed";
 
-/** The menu a person without a gym sees. */
+/**
+ * The menu a person without a gym sees. Home (the feed), Messages and Search live in the top navbar.
+ * `/users/me` is resolved to the signed-in person's own profile by the sidebar.
+ * My Routine has no page yet: the API has no "my routines" endpoint (only per-member, gym-scoped ones).
+ */
 export const PERSONAL_NAV: NavItem[] = [
-  { href: "/feed", label: "Feed", icon: Newspaper, ready: true },
-  { href: "/my-diet", label: "My Diet Plan", icon: Salad, ready: true },
-  { href: "/gyms", label: "Find Gyms", icon: MapPin, ready: true },
-  { href: "/search", label: "Search", icon: SearchIcon, ready: true },
-  { href: "/messages", label: "Messages", icon: MessageSquare, ready: true },
-  { href: "/create-gym", label: "Create a gym", icon: Building, ready: true },
+  { href: "/users/me", label: "Profile", icon: ProfileIcon, ready: true },
+  { href: "/my-routine", label: "My Routine", icon: MyRoutineIcon, ready: false },
+  { href: "/find-people", label: "People", icon: PeopleIcon, ready: true },
+  { href: "/gyms", label: "Find Gyms", icon: FindGymsIcon, ready: true },
 ];
 
 /** Every route that works without a gym. The single source of truth for the gate in AuthProvider. */
@@ -49,4 +50,4 @@ export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/us
 export const isPersonalPath = (pathname: string) => PERSONAL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 // pages reachable without a sidebar entry still need a title for the sidebar header
-export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/my-diet": "My Diet Plan" };
+export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/messages": "Messages", "/find-people": "People", "/my-diet": "My Diet Plan" };
