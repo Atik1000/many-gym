@@ -409,3 +409,39 @@ Fetches public keys for recipient user's registered devices.
 </details>
 
 ---
+
+## Pin Code, containers, blocking and the unread badge
+
+These routes are newer than the committed OpenAPI document, so the client calls them by hand in
+`lib/api/messaging-keys.ts` (Pin Code) and `lib/api/messaging-inbox.ts` (everything else).
+
+**Pin Code** (`/messaging/keys/backup/…`), shown to people as "Pin Code" (it used to be "recovery code"):
+
+| Call | Client | Notes |
+| --- | --- | --- |
+| `GET status/?device_id=` | `backupStatus` | `pin_required` = a Pin Code exists and this device's 7-day session is off |
+| `POST /` | `saveBackup` | Set once; a second call is `409` |
+| `POST verify-pin/` | `verifyPin` | Starts a 7-day session for the device, releases held messages, broadcasts `pin_activated` |
+| `POST forgot-pin/` → `verify-reset-otp/` → `reset-pin/` | `forgotPin`, `verifyResetOtp`, `resetPin` | Forgot Pin Code by email OTP; ends every other device's session |
+| `POST change-code/` | — | Disabled by the API (`400`); there is no "change" in the UI any more |
+
+The client always uses zero-knowledge client-bundle mode: it sends `auth_proof` and the encrypted bundle, never
+`pin_code`. A reset re-seals the same backup key when this browser holds it, so history stays readable
+everywhere; otherwise it has to start new keys. Every messaging call sends `device_id` (query, body or socket
+URL) because the 7-day session belongs to the device. While it is off, person-to-person conversations come back
+`pin_locked`, history is `[]`, and the socket sends `pin_required` instead of `new_message`.
+
+**Containers**: `GET conversations/?container=inbox|requests|archived|spam`, moved with `POST {id}/move/`
+(never into `requests`), and accepted out of requests with `POST {id}/accept-request/`. Only the inbox notifies or
+counts. A first message from someone who neither follows nor is followed by the person lands in requests.
+
+**Block messages** (`POST`/`DELETE {id}/block-messages/`) stops the other person's messages from arriving. They
+can still write to you and still see your profile. It is separate from blocking the person
+(`/users/settings/blocked-users/`), which shows "You have blocked this person. Click here to unblock." in place
+of the composer. Someone who blocked the viewer answers their profile with `404 "This page isn't available."`.
+A deactivated account keeps its history, shows as "Manygym user" with no photo and no View profile, and
+`disabled_reason` replaces the composer.
+
+**Unread badge**: `GET unread-count/` returns the number of inbox conversations with unread messages, plus the
+socket's `unread_count_update`, `incoming_notification` and `connection_established` counts. It drives the
+Messages tab badge in the top bar and the "Manygym (n)" browser tab title.

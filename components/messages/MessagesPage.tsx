@@ -8,14 +8,12 @@
  * `/messages?user=<id>` opens — or starts — the personal conversation with that person, which is how profiles
  * and search results link here. "New message" finds someone among the person's follows and followers.
  */
-import { useState } from "react";
-import { LuKeyRound, LuLock, LuMessageCircle, LuRefreshCw } from "react-icons/lu";
+import { LuLock, LuMessageCircle, LuRefreshCw } from "react-icons/lu";
 import { Select } from "@/components/ui/parts";
 import { useResource } from "@/lib/api";
 import { MEMBERS_KEY, fullName, type Member } from "@/lib/members";
 import { card } from "@/lib/ui";
 import { ConversationList, NewMessageButton, Thread } from "./ChatParts";
-import RecoveryCodeModal from "./RecoveryCode";
 import { useMessaging } from "./useMessaging";
 
 const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background text-foreground outline-none transition-colors hover:bg-primary-50 hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
@@ -24,7 +22,6 @@ export default function MessagesPage() {
   const m = useMessaging({ readQuery: true });
   const [memberRows] = useResource<Member>(MEMBERS_KEY);
   // Only members linked to a user account can be messaged; the directory row carries that id.
-  const [changingCode, setChangingCode] = useState(false);
   const members = memberRows.filter((x) => x.userId).map((x) => ({ id: x.id, name: fullName(x), userId: x.userId! }));
 
   return (
@@ -32,7 +29,6 @@ export default function MessagesPage() {
       <aside className={`${m.active ? "hidden lg:flex" : "flex"} min-h-0 flex-col border-line lg:border-r`}>
         <div className="flex items-center gap-2 px-4 pb-3 pt-4">
           <h1 className="flex-1 text-2xl font-extrabold">Chats</h1>
-          {m.keyState === "ready" && <button aria-label="Change recovery code" title="Change recovery code" onClick={() => setChangingCode(true)} className={iconBtn}><LuKeyRound size={16} /></button>}
           <NewMessageButton m={m} className={iconBtn} />
           <button aria-label="Refresh" title="Refresh" disabled={m.loading} onClick={() => void m.refresh()} className={iconBtn}><LuRefreshCw size={16} /></button>
         </div>
@@ -54,7 +50,6 @@ export default function MessagesPage() {
           </p>
         )}
         <ConversationList m={m} />
-        <RecoveryCodeModal key={changingCode ? "change" : "none"} m={m} mode={changingCode ? "change" : null} onClose={() => setChangingCode(false)} />
       </aside>
 
       <section className={`${m.active ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}>

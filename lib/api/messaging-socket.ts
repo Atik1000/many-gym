@@ -3,7 +3,10 @@
 /**
  * Real-time messaging transport — the WebSocket half of the ManyGym messaging spec.
  *
- * Connects to `wss://<host>/ws/chat/?token=<access>&gym_id=<gym>`. On connect the server sends
+ * Connects to `wss://<host>/ws/chat/?token=<access>&gym_id=<gym>&device_id=<device>`. The device id is what the
+ * server checks the 7-day Pin Code session against: without a live one, person-to-person messages arrive as
+ * `pin_required` instead of `new_message`, and `pin_activated` follows once the code is entered.
+ * `unread_count_update` (and the counts on `connection_established` / `incoming_notification`) drive the badge. On connect the server sends
  * `connection_established`; from then on the socket carries live `new_message`, `incoming_notification`,
  * `typing_indicator`, `read_receipt`, `message_sent_ack`, `joined_conversation`, `left_conversation`, `pong`
  * and `error` events — plus `notification.alert` for the in-app notifications, which is handed on to the bell
@@ -41,13 +44,16 @@ export type WireMessage = {
 };
 
 export type ServerEvent =
-  | { type: "connection_established"; user_id: string; email: string; gym_id: string | null }
+  | { type: "connection_established"; user_id: string; email: string; gym_id: string | null; unread_conversations_count?: number; pin_locked?: boolean }
+  | { type: "pin_required"; conversation_id: string }
+  | { type: "pin_activated"; data: { expires_at?: string }; unread_conversations_count?: number }
+  | { type: "unread_count_update"; data: { unread_conversations_count: number; pin_locked?: boolean } }
   | { type: "pong" }
   | { type: "joined_conversation"; conversation_id: string }
   | { type: "left_conversation"; conversation_id: string }
   | { type: "message_sent_ack"; message_id: string; conversation_id: string; sent_at: string }
   | { type: "new_message"; message: WireMessage }
-  | { type: "incoming_notification"; message: WireMessage }
+  | { type: "incoming_notification"; message: WireMessage; unread_conversations_count?: number }
   | { type: "typing_indicator"; data: { conversation_id: string; user_id: string; sender_name?: string; gym_id: string | null; is_typing: boolean } }
   | { type: "read_receipt"; data: { conversation_id: string; read_by_user_id: string | null; read_by_gym_id: string | null; timestamp: string; read_count: number } }
   | { type: "error"; message: string }
@@ -99,10 +105,12 @@ export class MessagingSocket {
    * signed-in person's own. Left out, it follows the session's token (the gym it is acting as, if any).
    */
   private gymId: () => string | null;
+  private deviceId: () => string | null;
 
-  constructor(handlers: Handlers, opts: { gymId?: () => string | null } = {}) {
+  constructor(handlers: Handlers, opts: { gymId?: () => string | null; deviceId?: () => string | null } = {}) {
     this.handlers = handlers;
     this.gymId = opts.gymId ?? currentGymId;
+    this.deviceId = opts.deviceId ?? (() => null);
   }
 
   /** Swap in fresh callbacks (e.g. a React closure that captured newer state) without reconnecting. */
@@ -134,6 +142,8 @@ export class MessagingSocket {
     const gym = this.gymId();
     const params = new URLSearchParams({ token });
     if (gym) params.set("gym_id", gym);
+    const device = this.deviceId();
+    if (device) params.set("device_id", device);
     let ws: WebSocket;
     try {
       ws = new WebSocket(`${wsBase()}/ws/chat/?${params.toString()}`);

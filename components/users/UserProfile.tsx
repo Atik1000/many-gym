@@ -5,8 +5,9 @@
  * (`GET /posts/?user_id=…&owner_type=user`).
  *
  * The server decides what a visitor gets: a private profile answers 403 unless the viewer follows them, a
- * blocked viewer gets 403 too, a deactivated account 400 and a deleted one 404. Sections arrive empty when
- * there is nothing to show, so each is rendered only when it has content.
+ * deactivated account 400, and a deleted one 404 — as does a profile whose owner has blocked the viewer, which
+ * is shown as a broken link. Sections arrive empty when there is nothing to show, so each is rendered only
+ * when it has content.
  */
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -34,7 +35,8 @@ type Problem = { icon: IconType; title: string; hint: string };
 const problemOf = (e: unknown): Problem => {
   const status = e instanceof ApiError ? e.status : 0;
   if (status === 403) return { icon: LuLock, title: "This profile is private", hint: "Only people they've accepted as followers can see it." };
-  if (status === 404) return { icon: LuUserX, title: "Profile not found", hint: "This account doesn't exist or has been deleted." };
+  // Also what someone who blocked the viewer answers with: deliberately the same as a page that doesn't exist.
+  if (status === 404) return { icon: LuUserX, title: "This page isn't available", hint: "The link may be broken, or the page may have been removed." };
   if (status === 400) return { icon: LuUserX, title: "This profile isn't available", hint: e instanceof ApiError && !e.message.startsWith("Request failed") ? e.message : "The account may have been deactivated." };
   return { icon: LuUser, title: "Couldn't load this profile", hint: e instanceof ApiError ? e.message : "Check your connection and try again." };
 };

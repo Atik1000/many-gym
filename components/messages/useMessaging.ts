@@ -21,12 +21,17 @@
  *
  * **History on every device.** Messages are sent in the v2 envelope format (see `lib/api/e2ee.ts`): wrapped for
  * the other side's devices and backup key, and for this device and the person's own backup key. The backup key
- * is protected by a 5-digit recovery code — `keyState` says whether this browser still needs it set up
- * ("setup") or entered ("restore") before older messages can be read.
+ * is protected by a 5-digit Pin Code — `keyState` says whether this browser still needs it set ("setup") or
+ * entered ("restore"). The Pin Code is set once, reset only through Forgot Pin Code (mail OTP), and must be
+ * entered on each device every 7 days: until it is, the server holds back person-to-person messages and
+ * releases them all when it is entered (`pin_activated`).
+ *
+ * **Containers.** Inbox, Requests, Archived and Spam (`lib/api/messaging-inbox.ts`). Only the inbox notifies
+ * or counts towards the badge; a first message from a stranger lands in Requests.
  *
  * Only one instance should be mounted at a time (each owns a socket): the chat box steps aside on `/messages`.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/components/AuthProvider";
 import { asArray } from "@/lib/api/adapters";
@@ -36,17 +41,36 @@ import {
   authProofFor, createMaster, deviceKeys, isEnvelope, isX25519Public, loadMaster, open as openMessage, openBackup, openEnvelope, publicBundle,
   saveMaster, sealBackup, sealFor, supported, type MasterKey, type Reader,
 } from "@/lib/api/e2ee";
-import { backupStatus, changeBackupCode, messageHistory, restoreBackup, saveBackup, type BackupStatus } from "@/lib/api/messaging-keys";
+import { backupStatus, forgotPin, messageHistory, resetPin, saveBackup, verifyPin, verifyResetOtp, type BackupStatus } from "@/lib/api/messaging-keys";
+import {
+  acceptRequest, blockMessages, conversationDetail, listConversations, moveConversation, readUnreadConversations, setUnreadConversations, subscribeUnreadConversations,
+  unblockMessages, unreadCount, CONTAINERS, type Container,
+} from "@/lib/api/messaging-inbox";
+import { unblockUser } from "@/lib/api/user-settings";
 import { createIndexer, searchMessages, tokensForMessage, tokensForQuery, wordsOf } from "@/lib/api/message-search";
 import { MessagingSocket, type ServerEvent, type SocketStatus, type WireMessage } from "@/lib/api/messaging-socket";
 
-export type Conversation = { id: string; title: string; sub: string; unread: number; avatarUrl?: string; lastAt?: string; targetUserId?: string; targetGymId?: string };
+export type Conversation = {
+  id: string; title: string; sub: string; unread: number; avatarUrl?: string; lastAt?: string; targetUserId?: string; targetGymId?: string;
+  container?: Container;
+  /** Held back by the server until this device enters the Pin Code. */
+  pinLocked?: boolean;
+  /** False when I blocked them or their account is deactivated — `disabledReason` replaces the composer. */
+  canMessage?: boolean;
+  canViewProfile?: boolean;
+  blockedByMe?: boolean;
+  /** "Block messages": their messages never arrive, but they can still write and I can still reply. */
+  messageBlockedByMe?: boolean;
+  deactivated?: boolean;
+  disabledReason?: string;
+};
 export type Scope = "personal" | "gym";
 export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean };
 /** One chat in the message-text search results, with the matched messages decrypted for the snippet. */
 export type SearchResult = { conversation: Conversation; total: number; hits: { id: string; text: string | null; at: string; mine: boolean }[] };
 
 const str = (v: unknown) => (v == null ? "" : String(v));
+const flag = (a: unknown, b: unknown, fallback: boolean) => (typeof a === "boolean" ? a : typeof b === "boolean" ? b : fallback);
 
 function toConversation(raw: unknown, meId: string): Conversation {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -68,6 +92,14 @@ function toConversation(raw: unknown, meId: string): Conversation {
     unread: Number(o.unread_count ?? other.unread_count ?? 0) || 0,
     targetUserId: str(op.user_id ?? (op.type === "user" ? op.id : undefined) ?? other.user_id) || undefined,
     targetGymId: str((op.type === "gym" ? op.id : undefined) ?? other.gym_id) || undefined,
+    container: (["inbox", "requests", "archived", "spam"] as const).find((k) => k === str(o.container)),
+    pinLocked: o.pin_locked === true,
+    canMessage: flag(o.can_send_message, op.can_send_message, true),
+    canViewProfile: flag(o.can_view_profile, op.can_view_profile, true),
+    blockedByMe: flag(o.is_blocked_by_me, op.is_blocked_by_me, false),
+    messageBlockedByMe: flag(o.is_message_blocked_by_me, op.is_message_blocked_by_me, false),
+    deactivated: flag(o.is_other_user_deactivated, op.is_deactivated, false),
+    disabledReason: str(o.disabled_reason ?? op.disabled_reason) || undefined,
   };
 }
 
@@ -135,6 +167,20 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   const lastListReload = useRef(0);
 
   const [list, setList] = useState<Conversation[]>([]);
+  /** Which container of the inbox is showing. */
+  const [container, setContainer] = useState<Container>("inbox");
+  /** This browser's device id: the 7-day Pin Code session is tracked per device. Null until read (or unsupported). */
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const deviceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!supported()) return;
+    let live = true;
+    void deviceKeys().then((d) => { if (live) { deviceIdRef.current = d.deviceId; setDeviceId(d.deviceId); } }).catch(() => null);
+    return () => { live = false; };
+  }, []);
+  /** Calls wait for the device id, so a Pin Code session isn't judged against the bare token. */
+  const deviceReady = !!deviceId || !supported();
+  const did = deviceId ?? undefined;
   const [loading, setLoading] = useState(true);
   const [listScope, setListScope] = useState<Scope | null>(null); // which inbox `list` currently holds
   const [active, setActive] = useState<Conversation | null>(null);
@@ -192,20 +238,33 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   const index = (items: { id: string; text: string | null }[]) =>
     indexerRef.current?.add(items.filter((i): i is { id: string; text: string } => !!i.text));
 
+  /** The badge: inbox conversations with something new (the server's count; archived, spam and requests never count). */
+  const inboxUnreadRef = useRef<number | null>(null);
+  const refreshUnread = useCallback(async () => {
+    if (!deviceReady) return;
+    try { setUnreadConversations((await unreadCount({ gymId: scopeGym, deviceId: did })).unread_conversations_count); }
+    // A deployment without the count: inbox conversations with something new, as last loaded.
+    catch { if (inboxUnreadRef.current !== null) setUnreadConversations(inboxUnreadRef.current); }
+  }, [scopeGym, did, deviceReady]);
+
   const loadList = useCallback(async () => {
+    if (!deviceReady) return;
     setLoading(true);
     try {
-      const rows = await api.messagingConversationsList({ gym_id: scopeGym ?? undefined });
+      const rows = await listConversations({ container, gymId: scopeGym, deviceId: did });
       const mapped = asArray<unknown>(rows).map((r) => toConversation(r, meId));
       // The personal inbox must not show a gym's conversations with its members (and vice versa), even if a
       // deployment answers from the token's gym context regardless of `gym_id`.
       const kindOf = (r: unknown) => str((r as { conversation_type?: unknown })?.conversation_type);
       const raw = asArray<unknown>(rows);
-      setList(mapped.filter((c, i) => {
+      const shown = mapped.filter((c, i) => {
         if (scopeGym) return true;
         const ownGymSide = kindOf(raw[i]) !== "user_to_user" && !c.targetGymId && !!gymId;
         return !ownGymSide;
-      }));
+      // A deployment without containers ignores `container` and has no such field: everything is the inbox.
+      }).filter((c) => (c.container ?? "inbox") === container);
+      setList(shown);
+      if (container === "inbox") inboxUnreadRef.current = shown.filter((c) => c.unread > 0).length;
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't load conversations");
       setList([]);
@@ -213,12 +272,15 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
       setLoading(false);
       setListScope(scopeGym ? "gym" : "personal");
     }
-  }, [scopeGym, gymId, meId, toast]);
+    void refreshUnread();
+  }, [scopeGym, gymId, meId, toast, container, did, deviceReady, refreshUnread]);
 
   useEffect(() => {
     void Promise.resolve().then(loadList);
   }, [loadList]);
   const reloadRef = useRef<() => Promise<void>>(async () => undefined);
+  /** Set once `openConversation` exists, below. */
+  const afterPinRef = useRef<() => Promise<void>>(async () => undefined);
   useEffect(() => { reloadRef.current = loadList; }, [loadList]);
 
   // ---- live incoming message: decrypt and place it ----
@@ -279,9 +341,43 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         case "new_message":
           void placeIncoming((e as Extract<ServerEvent, { type: "new_message" }>).message, true);
           break;
-        case "incoming_notification":
-          void placeIncoming((e as Extract<ServerEvent, { type: "incoming_notification" }>).message, true);
+        case "incoming_notification": {
+          const n = e as Extract<ServerEvent, { type: "incoming_notification" }>;
+          void placeIncoming(n.message, true);
+          if (typeof n.unread_conversations_count === "number") setUnreadConversations(n.unread_conversations_count);
           break;
+        }
+        case "connection_established": {
+          const n = (e as { unread_conversations_count?: unknown }).unread_conversations_count;
+          if (typeof n === "number") setUnreadConversations(n);
+          break;
+        }
+        case "unread_count_update": {
+          const d = (e as Extract<ServerEvent, { type: "unread_count_update" }>).data;
+          if (typeof d?.unread_conversations_count === "number") setUnreadConversations(d.unread_conversations_count);
+          if (d?.pin_locked) setBackup((b) => (b && b.has_backup ? { ...b, pin_required: true, pin_session_active: false } : b));
+          break;
+        }
+        case "pin_required": {
+          // A person-to-person message came in while this device's Pin Code session is off: it is held back.
+          const cid = str((e as { conversation_id?: unknown }).conversation_id);
+          setBackup((b) => (b && b.has_backup ? { ...b, pin_required: true, pin_session_active: false } : b));
+          let known = false;
+          setList((l) => { known = l.some((c) => c.id === cid); return l.map((c) => (c.id === cid ? { ...c, pinLocked: true } : c)); });
+          queueMicrotask(() => {
+            if (known || Date.now() - lastListReload.current < 3000) return;
+            lastListReload.current = Date.now();
+            void reloadRef.current();
+          });
+          break;
+        }
+        case "pin_activated": {
+          // Entered here or on another device with this session: held messages are released — load them.
+          const n = (e as { unread_conversations_count?: unknown }).unread_conversations_count;
+          if (typeof n === "number") setUnreadConversations(n);
+          void afterPinRef.current();
+          break;
+        }
         case "message_sent_ack": {
           const ack = e as Extract<ServerEvent, { type: "message_sent_ack" }>;
           const tmp = pendingRef.current.shift();
@@ -321,10 +417,10 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
 
   // ---- socket lifecycle ----
   useEffect(() => {
-    if (!supported()) return;
+    if (!supported() || !deviceId) return;
     // One connection per inbox: the personal one connects without `gym_id`, so it receives what is sent to
     // the person rather than to the gym they manage. Switching inbox reconnects.
-    const sock = new MessagingSocket({ onStatus: setStatus, onEvent }, { gymId: () => scopeGymRef.current });
+    const sock = new MessagingSocket({ onStatus: setStatus, onEvent }, { gymId: () => scopeGymRef.current, deviceId: () => deviceIdRef.current });
     scopeGymRef.current = scopeGym;
     socketRef.current = sock;
     sock.connect();
@@ -334,7 +430,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     };
     // onEvent is stable except for meId/toast which don't change within a session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeGym]);
+  }, [scopeGym, deviceId]);
 
   // Switching inbox leaves whatever conversation was open behind.
   useEffect(() => {
@@ -391,59 +487,60 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     void Promise.resolve().then(() => registerDevice(true));
   }, [meId, registerDevice]);
 
-  // ---- recovery code / backup key ----
+  // ---- Pin Code / backup key ----
   const loadBackup = useCallback(async () => {
-    if (!meId || !supported()) return;
+    if (!meId || !supported() || !deviceId) return;
     setMaster(loadMaster(meId));
-    try { setBackup(await backupStatus()); } catch { /* leave it unknown: no prompt rather than a wrong one */ }
-  }, [meId]);
+    try { setBackup(await backupStatus(deviceId)); } catch { /* leave it unknown: no prompt rather than a wrong one */ }
+  }, [meId, deviceId]);
   useEffect(() => { void Promise.resolve().then(loadBackup); }, [loadBackup]);
 
+  /** This device's 7-day Pin Code session has run out (or never started): new messages are held back. */
+  const pinLocked = !!backup?.has_backup && !!backup.pin_required;
   const keyState: KeyState = !backup ? "unknown"
     : !backup.has_backup ? "setup"
-      : !master || master.publicKey !== backup.backup_public_key ? "restore"
+      : pinLocked || !master || master.publicKey !== backup.backup_public_key ? "restore"
         : "ready";
+  /** This browser holds the key the current Pin Code protects, so a reset can keep history readable everywhere. */
+  const holdsBackupKey = !!master && !!backup?.backup_public_key && master.publicKey === backup.backup_public_key;
 
-  /** First device: keep this browser's backup key if it has one, otherwise make it, and store it under `code`. */
-  const setupCode = async (code: string, opts: { fresh?: boolean } = {}) => {
-    const m = (!opts.fresh && loadMaster(meId)) || (await createMaster());
-    await saveBackup(await sealBackup(m, code));
+  /** After a Pin Code is set, entered or reset: re-read the status, the inbox (held messages are released) and the open chat. */
+  const afterPin = () => afterPinRef.current();
+
+  /** Sets the Pin Code — once. Keeps this browser's backup key if it has one, otherwise makes it. */
+  const setupCode = async (code: string) => {
+    const m = loadMaster(meId) || (await createMaster());
+    await saveBackup(await sealBackup(m, code), did);
     saveMaster(meId, m);
     setMaster(m);
-    await loadBackup();
+    await afterPin();
   };
 
-  /** New device: prove the code, take the backup back, and re-read the open conversation with it. */
+  /** Enters the Pin Code: proves it, takes the backup key back, and starts this device's 7-day session. */
   const restoreCode = async (code: string) => {
-    const st = backup ?? (await backupStatus());
-    if (!st.salt || !st.kdf_iterations) throw new Error("This backup can't be restored here.");
-    const r = await restoreBackup(await authProofFor(code, st.salt, st.kdf_iterations));
+    const st = backup ?? (await backupStatus(did));
+    if (!st.salt || !st.kdf_iterations) throw new Error("This Pin Code backup can't be opened here.");
+    const r = await verifyPin(await authProofFor(code, st.salt, st.kdf_iterations), did);
     const m = await openBackup(r.encrypted_key_bundle, r.nonce, r.salt || st.salt, r.kdf_iterations || st.kdf_iterations, code);
     saveMaster(meId, m);
     setMaster(m);
-    await loadBackup();
-    const cur = activeRef.current;
-    if (cur) await openConversation(cur);
+    await afterPin();
   };
 
-  /** Same keys, new code — old history stays readable. */
-  const changeCode = async (current: string, next: string) => {
-    const st = backup ?? (await backupStatus());
-    const m = loadMaster(meId);
-    if (!m || !st.salt || !st.kdf_iterations) throw new Error("Enter your current recovery code on this device first.");
-    const sealed = await sealBackup(m, next);
-    await changeBackupCode({
-      current_auth_proof: await authProofFor(current, st.salt, st.kdf_iterations),
-      new_auth_proof: sealed.auth_proof,
-      encrypted_key_bundle: sealed.encrypted_key_bundle,
-      nonce: sealed.nonce,
-      salt: sealed.salt,
-      kdf_algorithm: sealed.kdf_algorithm,
-      kdf_iterations: sealed.kdf_iterations,
-      cipher_algorithm: sealed.cipher_algorithm,
-      secret_type: "pin",
-    });
-    await loadBackup();
+  /** Forgot Pin Code, step 1: mails a one-time code; returns the masked address. */
+  const requestPinReset = async () => (await forgotPin()).email;
+  /** Step 2: checks the mailed code before a new Pin Code is asked for. */
+  const checkResetOtp = async (otp: string) => { await verifyResetOtp(otp.trim()); };
+  /**
+   * Step 3: the new Pin Code. Seals the same backup key when this browser has it, so history stays readable
+   * on every device; otherwise a new key, and older messages stay readable only where they already are.
+   */
+  const finishPinReset = async (otp: string, code: string) => {
+    const m = (holdsBackupKey && loadMaster(meId)) || (await createMaster());
+    await resetPin(otp.trim(), await sealBackup(m, code), did);
+    saveMaster(meId, m);
+    setMaster(m);
+    await afterPin();
   };
 
   // The gym's own devices, for replies sent as the gym.
@@ -539,7 +636,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
       peerReadersRef.current = keys.readers;
       setPeerBackupKey(keys.backup);
 
-      const detail = await api.messagingConversationsRetrieve(c.id).catch(() => null);
+      const detail = await conversationDetail(c.id, { gymId: scopeGym, deviceId: did }).catch(() => null);
       if (detail) {
         // Keep what we already know about who is on the other side if the detail doesn't repeat it.
         const d = toConversation(detail, meId);
@@ -547,19 +644,29 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
       }
 
       // Newest page first, so a long conversation opens on its latest messages; older pages load on demand.
-      const page = await messageHistory(c.id);
+      const page = await messageHistory(c.id, { gymId: scopeGym, deviceId: did });
       setMessages(await toMessages(page.rows, key));
       setHasOlder(page.hasOlder);
       // Mark read over both channels: REST persists it, the socket notifies the other side live.
       await api.messagingConversationsReadCreate(c.id, {}).catch(() => null);
       socketRef.current?.markRead(c.id);
       setList((l) => l.map((x) => (x.id === c.id ? { ...x, unread: 0 } : x)));
+      void refreshUnread();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't open that conversation");
     } finally {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    afterPinRef.current = async () => {
+      await loadBackup();
+      await loadList();
+      const cur = activeRef.current;
+      if (cur) await openConversation(cur);
+    };
+  });
 
   /** Stored rows → bubbles, decrypted with whatever this browser holds. */
   const toMessages = async (rows: Record<string, unknown>[], legacyPeer: string | null) => {
@@ -589,7 +696,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     if (!c || !oldest || loadingOlder || !hasOlder) return;
     setLoadingOlder(true);
     try {
-      const page = await messageHistory(c.id, { before: oldest });
+      const page = await messageHistory(c.id, { before: oldest, gymId: scopeGym, deviceId: did });
       const older = await toMessages(page.rows, peerKeyRef.current);
       if (activeRef.current?.id !== c.id) return; // switched conversation meanwhile
       setMessages((prev) => [...older.filter((o) => !prev.some((p) => p.id === o.id)), ...prev]);
@@ -636,6 +743,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   const send = async (quick?: string) => {
     const text = (quick ?? draft).trim();
     if (!text || !active) return;
+    if (active.canMessage === false) return toast(active.disabledReason || "You can't send messages to this person right now.");
     if (!canSend) return toast(noKeyNote);
     if (quick === undefined) setDraft("");
     const tmpId = `tmp-${crypto.randomUUID()}`;
@@ -699,6 +807,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
 
   /** Reloads the inbox and, when the open conversation is waiting on the other person's key, looks again. */
   const refresh = async () => {
+    void loadBackup();
     await loadList();
     const cur = activeRef.current;
     if (cur && !peerReadersRef.current.length && (await fetchPeerKeys(cur)).readers.length) await openConversation(cur);
@@ -723,7 +832,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         if (!live) return;
         if (Date.now() - (seen[c.id] ?? 0) < 12 * 3600_000) continue;
         try {
-          const page = await messageHistory(c.id, { gymId: scopeGym });
+          const page = await messageHistory(c.id, { gymId: scopeGym, deviceId: did });
           // Without the peer's legacy key only multi-device (v2) messages open; v1 ones are simply skipped.
           index(await decodeRows(page.rows, null));
           seen[c.id] = Date.now();
@@ -738,8 +847,73 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [master, meId, loading, listScope, scope, scopeGym, list.length]);
 
+  // ---- containers and blocking ----
+  /** Applies a change to a conversation wherever it shows: the list and the open thread. */
+  const patchConversation = (id: string, patch: Partial<Conversation>) => {
+    setList((l) => l.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    setActive((a) => (a && a.id === id ? { ...a, ...patch } : a));
+    if (activeRef.current?.id === id) activeRef.current = { ...activeRef.current, ...patch };
+  };
+  const labelOf = (k: Container) => CONTAINERS.find((x) => x.id === k)?.label ?? k;
+
+  /** Archive, mark as spam, or move back to the inbox. Nothing can be moved into Requests. */
+  const moveTo = async (c: Conversation, to: Exclude<Container, "requests">) => {
+    try {
+      await moveConversation(c.id, to, scopeGym);
+      patchConversation(c.id, { container: to });
+      // It has left the container on screen.
+      if (to !== container) setList((l) => l.filter((x) => x.id !== c.id));
+      toast(to === "inbox" ? "Moved to Inbox" : `Moved to ${labelOf(to)} — you won't be notified about new messages`);
+      void refreshUnread();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't move that conversation");
+    }
+  };
+
+  /** A message request becomes a normal inbox conversation. */
+  const accept = async (c: Conversation) => {
+    try {
+      await acceptRequest(c.id);
+      patchConversation(c.id, { container: "inbox" });
+      if (container !== "inbox") setList((l) => l.filter((x) => x.id !== c.id));
+      toast("Request accepted — it's in your Inbox now");
+      void refreshUnread();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't accept that request");
+    }
+  };
+
+  /** "Block messages" on or off: their new messages stop (or start) arriving. Not a block of the person. */
+  const setMessageBlock = async (c: Conversation, on: boolean) => {
+    try {
+      const r = on ? await blockMessages(c.id) : await unblockMessages(c.id);
+      patchConversation(c.id, { messageBlockedByMe: typeof r?.is_message_blocked_by_me === "boolean" ? r.is_message_blocked_by_me : on });
+      toast(on ? "You won't receive new messages from them" : "You'll receive their messages again");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : on ? "Couldn't block their messages" : "Couldn't unblock their messages");
+    }
+  };
+
+  /** Lifts a full block of the person ("You have blocked this person. Click here to unblock."). */
+  const unblockPerson = async (c: Conversation) => {
+    if (!c.targetUserId) return;
+    try {
+      await unblockUser(c.targetUserId);
+      const fresh = await conversationDetail(c.id, { gymId: scopeGym, deviceId: did }).catch(() => null);
+      const d = fresh ? toConversation(fresh, meId) : null;
+      patchConversation(c.id, d
+        ? { canMessage: d.canMessage, canViewProfile: d.canViewProfile, blockedByMe: d.blockedByMe, disabledReason: d.disabledReason }
+        : { canMessage: true, blockedByMe: false, disabledReason: undefined });
+      toast("Unblocked");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't unblock them");
+    }
+  };
+
+  const unread = useSyncExternalStore(subscribeUnreadConversations, readUnreadConversations, () => 0);
+
   /**
-   * Searches message text in this inbox. Needs the search key from the recovery-code backup; returns null
+   * Searches message text in this inbox. Needs the search key from the Pin Code backup; returns null
    * when it isn't on this device (the caller says so), [] when nothing matches.
    */
   const searchText = async (query: string, signal?: AbortSignal): Promise<SearchResult[] | null> => {
@@ -762,10 +936,11 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   return {
     searchText,
     me, meId, gymId, scope, setScope: setChoice,
-    list, loading, unread: list.reduce((n, c) => n + c.unread, 0),
+    list, loading, unread, container, setContainer,
     active, messages, busy, hasOlder, loadingOlder, loadOlder, draft, setDraft, peerKey, canSend, peerBackupKey, peerTyping,
     registered, starting, startProblem, withPerson, noKeyNote,
-    keyState, backup, master, setupCode, restoreCode, changeCode,
+    keyState, backup, master, pinLocked, holdsBackupKey, setupCode, restoreCode, requestPinReset, checkResetOtp, finishPinReset,
+    moveTo, accept, setMessageBlock, unblockPerson,
     openConversation, closeConversation, startWith, openWithUser, send, emitTyping, refresh, registerDevice,
   };
 }

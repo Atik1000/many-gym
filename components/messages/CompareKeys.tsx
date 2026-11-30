@@ -30,7 +30,7 @@ export default function CompareKeys({ m, open, onClose }: { m: Messaging; open: 
 
   const groups = result?.key === key ? result.groups : null;
   const name = m.active?.title ?? "them";
-  const missing = !mine ? "You need a recovery code on this device before there is a key to compare." : !theirs ? `${name} hasn't set a recovery code yet, so there is no key of theirs to compare.` : "";
+  const missing = !mine ? "You need to enter your Pin Code on this device before there is a key to compare." : !theirs ? `${name} hasn't set a Pin Code yet, so there is no key of theirs to compare.` : "";
 
   return (
     <Modal open={open} title="Compare keys" onClose={onClose}>
@@ -48,7 +48,7 @@ export default function CompareKeys({ m, open, onClose }: { m: Messaging; open: 
             ) : (
               <div aria-hidden className="h-[132px] w-[300px] animate-pulse rounded-2xl bg-background" />
             )}
-            <p className="max-w-sm text-xs text-muted">The number changes if either of you starts over with a new recovery code. Check it again if that happens.</p>
+            <p className="max-w-sm text-xs text-muted">The number changes if either of you resets their Pin Code without their old keys. Check it again if that happens.</p>
           </>
         )}
       </div>

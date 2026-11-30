@@ -7,41 +7,46 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  LuArrowLeft, LuBuilding2, LuLock, LuMaximize2, LuMessageCircle, LuRefreshCw, LuSearch, LuSend, LuShieldCheck, LuSmile, LuSquarePen, LuThumbsUp, LuUser, LuX,
+  LuArchive, LuArchiveRestore, LuArrowLeft, LuBan, LuBuilding2, LuCheck, LuEllipsis, LuInbox, LuLock, LuMaximize2, LuMessageCircle, LuMessageSquareOff, LuRefreshCw, LuSearch, LuSend,
+  LuShieldAlert, LuShieldCheck, LuSmile, LuSquarePen, LuThumbsUp, LuUser, LuX,
 } from "react-icons/lu";
 import { Avatar } from "@/components/ui/parts";
 import { mediaUrl } from "@/lib/api/http";
 import { followPeople, onAudienceChange, type FollowPerson } from "@/lib/api/social";
 import CompareKeys from "./CompareKeys";
 import NewMessage from "./NewMessage";
-import RecoveryCodeModal, { type CodeMode } from "./RecoveryCode";
+import PinCodeModal, { type PinMode } from "./PinCode";
+import { CONTAINERS } from "@/lib/api/messaging-inbox";
 import type { Conversation, Message, Messaging, SearchResult } from "./useMessaging";
 import { wordsOf } from "@/lib/api/message-search";
 
 const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
 
-// ---------------------------------------------------------------- recovery code prompt
+// ---------------------------------------------------------------- Pin Code prompt
 
 /**
- * The nudge to set up (first device) or enter (new device) the recovery code. Shown above the conversations
- * and above a thread; opening it shows the code dialog. It never blocks the chat — sending works either way.
+ * The nudge to set the Pin Code, or to enter it — on a new device, or every 7 days. Shown above the
+ * conversations and above a thread; opening it shows the Pin Code dialog.
  */
-export function KeyBanner({ m, compact = false }: { m: Messaging; compact?: boolean }) {
-  const [mode, setMode] = useState<CodeMode | null>(null);
+export function KeyBanner({ m }: { m: Messaging; compact?: boolean }) {
+  const [mode, setMode] = useState<PinMode | null>(null);
   if (m.keyState !== "setup" && m.keyState !== "restore" && !mode) return null;
   const restore = m.keyState === "restore";
+  const text = !restore ? "Set a 5-digit Pin Code to keep your messages readable on all your devices."
+    : m.pinLocked && m.holdsBackupKey ? "Your 7-day Pin Code session has ended. New messages are waiting until you enter it."
+      : "Enter your Pin Code to see your messages on this device.";
   return (
     <>
       {(m.keyState === "setup" || restore) && (
-        <div className={`flex items-start gap-2.5 rounded-xl ${restore ? "bg-warn-bg text-warn" : "bg-primary-50 text-primary-ink"} px-3 py-2.5 text-[13px] ${compact ? "mx-3 mb-2" : "mx-3 mb-2"}`}>
+        <div className={`mx-3 mb-2 flex items-start gap-2.5 rounded-xl ${restore ? "bg-warn-bg text-warn" : "bg-primary-50 text-primary-ink"} px-3 py-2.5 text-[13px]`}>
           <LuLock size={15} className="mt-0.5 shrink-0" />
           <span className="flex-1">
-            {restore ? "Enter your recovery code to see your message history on this device." : "Set a 5-digit recovery code so you can see your messages on other devices."}{" "}
-            <button onClick={() => setMode(restore ? "restore" : "setup")} className="font-semibold underline">{restore ? "Enter code" : "Set code"}</button>
+            {text}{" "}
+            <button onClick={() => setMode(restore ? "restore" : "setup")} className="font-semibold underline">{restore ? "Enter Pin Code" : "Set Pin Code"}</button>
           </span>
         </div>
       )}
-      <RecoveryCodeModal key={mode ?? "none"} m={m} mode={mode} onClose={() => setMode(null)} />
+      <PinCodeModal key={mode ?? "none"} m={m} mode={mode} onClose={() => setMode(null)} />
     </>
   );
 }
@@ -121,6 +126,16 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
             ))}
           </div>
         )}
+        {view === "chats" && (
+          <div role="group" aria-label="Folder" className="mt-2 flex gap-1.5 overflow-x-auto">
+            {CONTAINERS.map((k) => (
+              <button key={k.id} aria-pressed={m.container === k.id} onClick={() => m.setContainer(k.id)}
+                className={`shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold ${m.container === k.id ? "bg-primary-50 text-primary-ink" : "bg-background text-muted hover:text-foreground"}`}>
+                {k.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div role="tablist" aria-label="Show" className="mt-2 flex border-b border-line">
           {VIEWS.map(([v, text]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
@@ -162,11 +177,14 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
           <SearchView m={m} query={query} rows={rows} size={size} onPick={onPick} />
         ) : rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-muted">
-            <p>{q ? "No conversation matches that." : "No conversations yet."}</p>
-            {!q && (
+            <p>{m.container === "requests" ? "No message requests. Messages from people you don't follow, and who don't follow you, wait here."
+              : m.container === "archived" ? "No archived conversations."
+                : m.container === "spam" ? "Nothing in spam."
+                  : "No conversations yet."}</p>
+            {m.container === "inbox" && (
               <button onClick={() => setView("followers")} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary-ink"><LuMessageCircle size={16} />Message a follower</button>
             )}
-            {!q && m.scope === "personal" && (
+            {m.container === "inbox" && m.scope === "personal" && (
               <button onClick={() => setComposing(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 font-semibold text-primary-ink"><LuSquarePen size={16} />New message</button>
             )}
           </div>
@@ -263,7 +281,7 @@ function SearchView({ m, query, rows, size, onPick }: { m: Messaging; query: str
           ) : noKey ? (
             <p className="px-2 py-3 text-[13px] text-muted">
               <LuLock size={13} className="mr-1 inline" />
-              {m.keyState === "restore" ? "Enter your recovery code to search message text on this device." : "Set a recovery code to search message text. Your messages are encrypted, so search works from a key only your devices hold."}
+              {m.keyState === "restore" ? "Enter your Pin Code to search message text on this device." : "Set a Pin Code to search message text. Your messages are encrypted, so search works from a key only your devices hold."}
             </p>
           ) : done.failed ? (
             <p className="px-2 py-3 text-[13px] text-muted">Couldn&apos;t search messages. Try again in a moment.</p>
@@ -376,6 +394,8 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
   const scroller = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [pinMode, setPinMode] = useState<PinMode | null>(null);
   // Keep the newest message in view: on opening a thread, on every new message, and when "typing" appears.
   // Older messages loading in above don't count — those keep the reader where they were.
   const lastId = m.messages[m.messages.length - 1]?.id;
@@ -414,9 +434,13 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
     m.setDraft(`${m.draft}${emoji}`);
     box.current?.focus();
   };
-  const ready = m.canSend;
+  const ready = m.canSend && c.canMessage !== false;
   const anyLocked = m.messages.some((x) => x.locked);
-  const lockedNote = m.keyState === "restore" ? "Enter your recovery code to read this" : "Can't be read on this device";
+  const lockedNote = m.keyState === "restore" ? "Enter your Pin Code to read this" : "Can't be read on this device";
+  // Person-to-person messages wait on the server until this device enters its Pin Code.
+  const held = m.withPerson && (!!c.pinLocked || m.pinLocked);
+  const isRequest = c.container === "requests";
+  const act = (fn: () => Promise<void>) => { setMenu(false); void fn(); };
   const typed = m.draft.trim().length > 0;
 
   return (
@@ -427,18 +451,51 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
         <span className="min-w-0 flex-1">
           <b className={`block truncate ${compact ? "" : "text-[17px]"}`}>{c.title}</b>
           <span className="flex items-center gap-1 truncate text-xs text-muted">
-            {m.peerTyping ? "Typing…" : ready ? <><LuLock size={11} className="shrink-0" />End-to-end encrypted</> : m.busy ? "Opening…" : "Waiting for their key"}
+            {c.deactivated ? "Account unavailable" : m.peerTyping ? "Typing…" : m.canSend ? <><LuLock size={11} className="shrink-0" />End-to-end encrypted</> : m.busy ? "Opening…" : "Waiting for their key"}
           </span>
         </span>
         {m.withPerson && c.targetUserId && <button aria-label="Compare keys" title="Compare keys" onClick={() => setComparing(true)} className={iconBtn}><LuShieldCheck size={18} /></button>}
-        {m.withPerson && c.targetUserId && <Link href={`/users/${c.targetUserId}`} aria-label="View profile" title="View profile" className={iconBtn}><LuUser size={18} /></Link>}
+        {m.withPerson && c.targetUserId && c.canViewProfile !== false && <Link href={`/users/${c.targetUserId}`} aria-label="View profile" title="View profile" className={iconBtn}><LuUser size={18} /></Link>}
+        <div className="relative">
+          <button aria-label="Conversation options" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className={iconBtn}><LuEllipsis size={18} /></button>
+          {menu && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setMenu(false)} />
+              <div role="menu" className="absolute right-0 top-10 z-30 w-60 rounded-xl border border-line bg-surface p-1.5 text-[14px] shadow-xl">
+                {isRequest && <MenuItem icon={LuCheck} label="Accept request" onClick={() => act(() => m.accept(c))} />}
+                {c.container === "archived" || c.container === "spam"
+                  ? <MenuItem icon={LuArchiveRestore} label="Move to Inbox" onClick={() => act(() => m.moveTo(c, "inbox"))} />
+                  : !isRequest && <MenuItem icon={LuArchive} label="Archive" onClick={() => act(() => m.moveTo(c, "archived"))} />}
+                {c.container !== "spam" && <MenuItem icon={LuShieldAlert} label="Move to Spam" onClick={() => act(() => m.moveTo(c, "spam"))} />}
+                {m.withPerson && c.targetUserId && (c.messageBlockedByMe
+                  ? <MenuItem icon={LuMessageCircle} label="Unblock messages" onClick={() => act(() => m.setMessageBlock(c, false))} />
+                  : <MenuItem icon={LuMessageSquareOff} label="Block messages" hint="Stop getting their messages" onClick={() => act(() => m.setMessageBlock(c, true))} />)}
+              </div>
+            </>
+          )}
+        </div>
         {fullHref && <Link href={fullHref} aria-label="Open in Messages" title="Open in Messages" className={iconBtn}><LuMaximize2 size={16} /></Link>}
         {onClose && <button aria-label="Close chat" onClick={onClose} className={iconBtn}><LuX size={18} /></button>}
       </header>
 
       {/* On the wide page the list beside the thread already shows this; the chat box and phones need it here. */}
-      {anyLocked && m.keyState === "restore" && <div className={`pt-2 ${compact ? "" : "lg:hidden"}`}><KeyBanner m={m} compact={compact} /></div>}
-      {!ready && !m.busy && (
+      {anyLocked && m.keyState === "restore" && !held && <div className={`pt-2 ${compact ? "" : "lg:hidden"}`}><KeyBanner m={m} compact={compact} /></div>}
+      {isRequest && (
+        <div className="flex flex-wrap items-center gap-2 bg-primary-50 px-4 py-2.5 text-[13px] text-primary-ink">
+          <LuInbox size={15} className="shrink-0" />
+          <span className="min-w-0 flex-1">Message request — accept it to move this chat to your Inbox and get notified.</span>
+          <button onClick={() => void m.accept(c)} className="rounded-full bg-primary px-3 py-1 font-semibold text-on-primary">Accept</button>
+          <button onClick={() => void m.moveTo(c, "spam")} className="font-semibold underline">Spam</button>
+        </div>
+      )}
+      {c.messageBlockedByMe && (
+        <div className="flex items-center gap-2 bg-background px-4 py-2.5 text-[13px] text-muted">
+          <LuMessageSquareOff size={15} className="shrink-0" />
+          <span className="flex-1">You&apos;ve blocked messages from them. They can still write, but nothing reaches you.</span>
+          <button onClick={() => void m.setMessageBlock(c, false)} className="shrink-0 font-semibold text-primary-ink underline">Unblock</button>
+        </div>
+      )}
+      {!m.canSend && !m.busy && c.canMessage !== false && !held && (
         <div className="flex items-start gap-2 bg-warn-bg px-4 py-2.5 text-[13px] text-warn">
           <span className="flex-1">{m.noKeyNote}</span>
           <button onClick={() => void m.refresh()} className="inline-flex shrink-0 items-center gap-1 font-semibold underline"><LuRefreshCw size={13} />Refresh</button>
@@ -454,7 +511,14 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
             </button>
           </div>
         )}
-        {m.messages.length === 0 ? (
+        {held && m.messages.length === 0 && !m.busy ? (
+          <div className="grid place-items-center gap-2 py-12 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-warn-bg text-warn"><LuLock size={24} /></span>
+            <b className="text-lg">Enter your Pin Code to see messages</b>
+            <p className="max-w-xs text-muted">New messages wait until you enter it. You&apos;ll be asked again in 7 days.</p>
+            <button onClick={() => setPinMode(m.keyState === "setup" ? "setup" : "restore")} className="mt-1 rounded-full bg-primary px-4 py-2 font-semibold text-on-primary">Enter Pin Code</button>
+          </div>
+        ) : m.messages.length === 0 ? (
           m.busy ? (
             <div aria-hidden className="grid gap-2 py-6">
               {[40, 55, 30].map((w, i) => <span key={w} style={{ width: `${w}%` }} className={`h-9 animate-pulse rounded-[18px] bg-background ${i === 1 ? "ml-auto" : ""}`} />)}
@@ -477,6 +541,17 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
         )}
       </div>
 
+      {c.canMessage === false ? (
+        <div className={`border-t border-line text-center text-[14px] text-muted ${compact ? "p-3" : "px-4 py-4"}`}>
+          {c.blockedByMe ? (
+            <button onClick={() => void m.unblockPerson(c)} className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:underline">
+              <LuBan size={15} className="shrink-0" />{c.disabledReason || "You have blocked this person. Click here to unblock."}
+            </button>
+          ) : (
+            c.disabledReason || "You can’t send messages to this user right now."
+          )}
+        </div>
+      ) : (
       <div className={`relative border-t border-line ${compact ? "p-2" : "p-2.5 sm:px-4"}`}>
         {picking && (
           <div role="group" aria-label="Emoji" className="absolute bottom-full left-2 mb-1 grid grid-cols-8 gap-0.5 rounded-xl border border-line bg-surface p-1.5 shadow-xl">
@@ -497,7 +572,18 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
           )}
         </div>
       </div>
+      )}
       {m.withPerson && <CompareKeys m={m} open={comparing} onClose={() => setComparing(false)} />}
+      <PinCodeModal key={pinMode ?? "none"} m={m} mode={pinMode} onClose={() => setPinMode(null)} />
     </div>
+  );
+}
+
+function MenuItem({ icon: Icon, label, hint, onClick }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; hint?: string; onClick: () => void }) {
+  return (
+    <button role="menuitem" onClick={onClick} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-background">
+      <Icon size={17} className="mt-0.5 shrink-0 text-muted" />
+      <span className="min-w-0"><span className="block font-semibold">{label}</span>{hint && <span className="block text-xs text-muted">{hint}</span>}</span>
+    </button>
   );
 }

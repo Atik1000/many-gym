@@ -37,7 +37,7 @@
  *     `AES-GCM(HKDF(ECDH(ephemeral, reader_public), info = "ManyGym-KeyWrap|<entry id>"), content_key)`, stored as
  *     `{ciphertext, nonce, ephemeral_public_key}` — the shape the API documents.
  *   - The backup ("master") key pair is made in the browser. Its private half is stored on the server only inside
- *     a bundle encrypted with a key derived from the person's 5-digit recovery code (PBKDF2-SHA256, 310k), and
+ *     a bundle encrypted with a key derived from the person's 5-digit Pin Code (PBKDF2-SHA256, 310k), and
  *     the server releases that bundle only for a matching `auth_proof` (derived from the same code), with a
  *     lockout after repeated misses. A new device restores the master key and reads history via `backup:` entries.
  *
