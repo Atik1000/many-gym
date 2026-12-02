@@ -5,6 +5,7 @@
  * `PATCH /users/settings/` with `who_can_follow`, `who_can_see_followers`, `who_can_see_following`,
  * `who_can_message` and `require_follow_approval`. Each control saves on change.
  */
+import Link from "next/link";
 import { LuUsers } from "react-icons/lu";
 import { Select } from "@/components/ui/parts";
 import type { UserSettingPatch } from "@/lib/api/user-settings";
@@ -58,14 +59,18 @@ export default function AudienceSettings() {
         </div>
 
         <div className="mt-4 border-t border-line">
-          <Switch id="require_follow_approval" title="Require approval for new followers"
-            hint="People who follow you send a request first, and only follow you once you confirm it."
+          <Switch id="require_follow_approval" title="Follow requests"
+            hint="Other people will need to send you a follow request first, in order to connect with you. Turning this off means people can follow you instantly."
             checked={!!settings.require_follow_approval}
-            onChange={(v) => void put({ require_follow_approval: v }, "Follow approval")} />
+            onChange={(v) => void put({ require_follow_approval: v }, "Follow requests")} />
+          {settings.is_private && <p className={`${hint} -mt-1 mb-3`}>Your profile is private, so people always send a request first, whatever this is set to.</p>}
         </div>
       </section>
 
-      <FollowRequests />
+      <section className={`${card} p-6`}>
+        <FollowRequests />
+        <p className="mt-4"><Link href="/connections" className="font-semibold text-primary-ink hover:underline">See your followers and who you follow</Link></p>
+      </section>
     </>
   );
 }

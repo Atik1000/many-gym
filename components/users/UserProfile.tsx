@@ -48,6 +48,10 @@ const Row = ({ icon: Icon, label, children }: { icon: IconType; label: string; c
   </div>
 );
 
+/** A follower / following count; on your own profile it opens the list. */
+const Count = ({ mine, href, children }: { mine: boolean; href: string; children: React.ReactNode }) =>
+  mine ? <Link href={href} className="hover:underline">{children}</Link> : <span>{children}</span>;
+
 export default function UserProfile() {
   const { id } = useParams<{ id: string }>();
   const { user, me, refresh } = useAuth();
@@ -224,8 +228,8 @@ export default function UserProfile() {
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold"><span className="truncate">{name}</span>{about.is_private && <Pill tone="gray"><LuLock size={12} className="mr-1 inline" />Private</Pill>}</h1>
           {counts && (counts.followers !== null || counts.following !== null) && (
             <p className="mt-1 flex flex-wrap gap-x-4 text-[15px] text-muted" aria-live="polite">
-              {counts.followers !== null && <span><b className="tabular-nums text-foreground">{counts.followers}</b> follower{counts.followers === 1 ? "" : "s"}</span>}
-              {counts.following !== null && <span><b className="tabular-nums text-foreground">{counts.following}</b> following</span>}
+              {counts.followers !== null && <Count mine={mine} href="/connections">{<><b className="tabular-nums text-foreground">{counts.followers}</b> follower{counts.followers === 1 ? "" : "s"}</>}</Count>}
+              {counts.following !== null && <Count mine={mine} href="/connections?tab=following">{<><b className="tabular-nums text-foreground">{counts.following}</b> following</>}</Count>}
             </p>
           )}
           {d.about_you && <p className="mt-1 whitespace-pre-wrap text-muted">{d.about_you}</p>}

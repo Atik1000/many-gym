@@ -237,6 +237,14 @@ export default function SearchResults() {
             </Select>
           </>)}
         </div>
+        {tab === "people" && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px]">
+            <span className="text-muted">Your connections:</span>
+            {([["Followers", "/connections"], ["Following", "/connections?tab=following"], ["Requests", "/connections?tab=requests"]] as const).map(([text, href]) => (
+              <Link key={href} href={href} className="font-semibold text-primary-ink hover:underline">{text}</Link>
+            ))}
+          </p>
+        )}
         {locationProblem && (
           <div role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-warn-bg px-4 py-3 text-warn">
             <p>{LOCATION_MESSAGE[locationProblem]}</p>

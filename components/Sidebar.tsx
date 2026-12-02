@@ -109,6 +109,8 @@ function MyGyms({ collapsed }: { collapsed?: boolean }) {
 /** Whether a menu link is the current page. A link with a query (People is `/search?tab=people`) must match it too. */
 function isCurrent(href: string, pathname: string, params: URLSearchParams) {
   const [path, query] = href.split("?");
+  // Followers / Following / Requests are part of People, though they live at their own path.
+  if (href === "/search?tab=people" && pathname === "/connections") return true;
   if (!(pathname === path || pathname.startsWith(path + "/"))) return false;
   return !query || [...new URLSearchParams(query)].every(([k, v]) => params.get(k) === v);
 }

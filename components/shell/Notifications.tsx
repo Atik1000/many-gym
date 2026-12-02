@@ -258,7 +258,7 @@ export default function Notifications() {
     const out: Alert[] = [];
     const now = today();
     if (canAnswerJoins && joinRequests > 0) out.push({ key: "join", icon: LuUserPlus, tone: "bg-ok-bg text-ok", title: `${joinRequests} request${joinRequests > 1 ? "s" : ""} to join the gym`, detail: "Review and accept or decline", href: "/members?view=requests" });
-    if (requests.length) out.push({ key: "follow", icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink", title: `${requests.length} follow request${requests.length > 1 ? "s" : ""}`, detail: names(requests), href: "/settings?tab=audience" });
+    if (requests.length) out.push({ key: "follow", icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink", title: `${requests.length} follow request${requests.length > 1 ? "s" : ""}`, detail: names(requests), href: "/connections?tab=requests" });
     if (can("View members")) {
       const mine = trainerOnly ? members.filter((m) => m.trainerId === user?.id) : members;
       const expiring = mine.filter((m) => isExpiringSoon(m, now));

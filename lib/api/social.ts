@@ -272,6 +272,26 @@ export const FOLLOW_REQUESTS_EVENT = "manygym:follow-requests";
 export const followRequestsChanged = () =>
   typeof window !== "undefined" && window.dispatchEvent(new Event(FOLLOW_REQUESTS_EVENT));
 
+// ---------------------------------------------------------------- removing a follower
+
+/**
+ * Stops someone following the signed-in person — `DELETE /users/followers/{user_id}/` (204, empty body).
+ * It only cuts their follow: if you follow them, you still do, and they are not told.
+ * A 404 means they had already stopped following, which is the outcome asked for.
+ */
+export async function removeFollower(userId: string): Promise<void> {
+  const u = encodeURIComponent(userId);
+  try {
+    await firstAvailable<unknown>("followers:remove", [
+      { path: "DELETE /users/followers/{user_id}/", call: () => request("DELETE", `/api/v1/users/followers/${u}/`) },
+      { path: "DELETE /auth/followers/{user_id}/", call: () => request("DELETE", `/api/v1/auth/followers/${u}/`) },
+    ]);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404 && !e.code.startsWith("HTTP_"))) throw e;
+  }
+  followRequestsChanged(); // the follower lists and their counts are stale now
+}
+
 // ---------------------------------------------------------------- reads
 
 /** Followers of a user or gym. Target-specific routes first; the unified list routes are the fallback. */
@@ -339,7 +359,21 @@ export async function followCounts(t: Target): Promise<{ followers: number | nul
   };
 }
 
-export type FollowPerson = { id: string; name: string; sub: string; avatarUrl: string };
+export type FollowPerson = { id: string; name: string; sub: string; avatarUrl: string; isPrivate: boolean };
+
+export type FollowedGym = { id: string; name: string; sub: string; avatarUrl: string };
+
+/** Gyms the signed-in user follows, as plain rows. */
+export async function followedGymRows(): Promise<FollowedGym[]> {
+  const raw: unknown = await followedGyms();
+  const list = Array.isArray(raw) ? raw : ((raw as { results?: unknown[] } | null)?.results ?? []);
+  return list.flatMap((r) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const id = String(o.gym_id ?? o.id ?? "");
+    if (!id) return [];
+    return [{ id, name: String(o.name ?? o.gym_name ?? "Gym"), sub: String(o.primary_type ?? "").replace(/_/g, " "), avatarUrl: String(o.profile_picture_url ?? "") }];
+  });
+}
 
 /**
  * Followers of / people followed by a user or gym, as plain rows. The follow endpoints return several shapes
@@ -359,6 +393,6 @@ export async function followPeople(t: Target, which: "followers" | "following"):
     if (!id || seen.has(id)) return [];
     seen.add(id);
     const name = `${String(inner.first_name ?? "")} ${String(inner.last_name ?? "")}`.trim() || String(inner.full_name ?? inner.name ?? inner.email ?? "Unknown");
-    return [{ id, name, sub: String(inner.email ?? ""), avatarUrl: String(inner.avatar_url ?? row.avatar_url ?? "") }];
+    return [{ id, name, sub: String(inner.email ?? ""), avatarUrl: String(inner.avatar_url ?? row.avatar_url ?? ""), isPrivate: (inner.is_private ?? row.is_private) === true }];
   });
 }

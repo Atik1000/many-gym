@@ -2,6 +2,8 @@
 
 /**
  * Follow → Requested (when the other person confirms followers first) → Following.
+ * For someone who already follows the viewer, the first step reads "Follow Back" — it is the same follow, and
+ * still becomes a request if their account asks for one.
  *
  * Pressing "Requested" withdraws the request through the dedicated cancel routes; pressing "Following"
  * unfollows. Shared by the profile page and the search results.
@@ -16,12 +18,14 @@ import { useToast } from "@/components/ui/Toast";
 import * as social from "@/lib/api/social";
 import { FOLLOWING, REQUESTED, btnGhost, btnPrimary } from "@/lib/ui";
 
-export default function FollowButton({ userId, name, initial, requestId, onState }: {
+export default function FollowButton({ userId, name, initial, requestId, followsMe, onState }: {
   userId: string;
   name: string;
   initial: social.FollowState;
   /** The pending request's id when it is already known (from the sent-requests list). */
   requestId?: string;
+  /** They follow the viewer, so an unstarted follow is offered as "Follow Back". */
+  followsMe?: boolean;
   onState?: (s: social.FollowState) => void;
 }) {
   const toast = useToast();
@@ -57,7 +61,7 @@ export default function FollowButton({ userId, name, initial, requestId, onState
   return (
     <MotionButton className={state === "none" ? btnPrimary : `${btnGhost} ${state === "following" ? FOLLOWING : REQUESTED}`} disabled={busy} onClick={toggle} aria-pressed={state !== "none"}
       title={state === "pending" ? "Waiting for them to confirm — press to withdraw" : state === "following" ? "Press to unfollow" : undefined}>
-      {state === "following" ? <><LuCheck size={17} />Following</> : state === "pending" ? <><LuClock size={17} />Requested</> : <><LuPlus size={17} />Follow</>}
+      {state === "following" ? <><LuCheck size={17} />Following</> : state === "pending" ? <><LuClock size={17} />Requested</> : <><LuPlus size={17} />{followsMe ? "Follow Back" : "Follow"}</>}
     </MotionButton>
   );
 }
