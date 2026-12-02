@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
+import { onMuteChange } from "@/lib/api/mute";
 import { storyTray, type Story, type StoryBucket } from "@/lib/api/stories";
 import { card } from "@/lib/ui";
 import StoryComposer from "./StoryComposer";
@@ -55,6 +56,9 @@ export default function Stories() {
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [gymId, load]);
+
+  // A mute changes whose moments belong in the tray (posts too: a moment can share a muted post).
+  useEffect(() => onMuteChange(() => void load()), [load]);
 
   /** A gym's moments are managed by its staff; a person's by that person. */
   const canManage = useCallback(

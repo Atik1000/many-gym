@@ -12,6 +12,7 @@ import { LuNewspaper, LuSearch } from "react-icons/lu";
 import { Reveal } from "@/components/ui/Motion";
 import { EmptyState } from "@/components/ui/parts";
 import { feedPage, FEED_TABS, type FeedType } from "@/lib/api/feed";
+import { onMuteChange } from "@/lib/api/mute";
 import { ApiError } from "@/lib/api/http";
 import type { Post } from "@/lib/posts";
 import { card, input } from "@/lib/ui";
@@ -81,6 +82,9 @@ export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEd
       return load(1, true);
     });
   }, [load]);
+
+  // Muting someone's posts takes them out of the feed, and unmuting brings them back: start over either way.
+  useEffect(() => onMuteChange(() => void load(1, true)), [load]);
 
   useEffect(() => {
     const el = sentinel.current;

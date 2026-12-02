@@ -6,11 +6,12 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuClock, LuEyeOff, LuGlobe, LuLink2, LuLock, LuMessageSquare, LuEllipsis, LuPencil, LuPin, LuPlay, LuRepeat2, LuShare2, LuTrash2, LuUserMinus, LuUserPlus, LuUsers, LuCircleDashed } from "react-icons/lu";
+import { LuClock, LuEyeOff, LuGlobe, LuLink2, LuLock, LuMessageSquare, LuEllipsis, LuPencil, LuPin, LuPlay, LuRepeat2, LuShare2, LuTrash2, LuUserMinus, LuUserPlus, LuUsers, LuCircleDashed, LuVolumeX } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar, Pill } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
+import MuteSheet from "@/components/users/MuteSheet";
 import { useGym } from "@/lib/api";
 import { currentGymId } from "@/lib/api/http";
 import * as social from "@/lib/api/social";
@@ -108,6 +109,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
   const [requested, setRequested] = useState(false);
   const [requestId, setRequestId] = useState<string | undefined>(undefined);
   const [followBusy, setFollowBusy] = useState(false);
+  const [muting, setMuting] = useState(false);
 
   const owner = ownerOf(post);
   // A post with no owner details is one this screen just created, before the server's copy arrives.
@@ -195,6 +197,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
                 {own && <button role="menuitem" className={item} onClick={() => { void navigator.clipboard?.writeText(`${location.origin}${link}`); toast("Post link copied"); }}><LuLink2 size={16} />Copy post link</button>}
                 {!own && following && <button role="menuitem" className={item} onClick={() => void setFollow(false)}><LuUserMinus size={16} />Unfollow {owner.name}</button>}
                 {!own && !following && !requested && owner.id && <button role="menuitem" className={item} onClick={() => void setFollow(true)}><LuUserPlus size={16} />Follow {owner.name}</button>}
+                {!own && owner.kind === "user" && owner.id && <button role="menuitem" className={item} onClick={() => setMuting(true)}><LuVolumeX size={16} />Mute {owner.name}</button>}
                 {canManage && onDelete && <button role="menuitem" className={`${item} text-bad`} onClick={onDelete}><LuTrash2 size={16} />{post.isRepost ? "Delete share" : "Delete post"}</button>}
               </div>
             </>)}
@@ -232,6 +235,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
 
       {showComments && <Comments postId={post.id} count={commentCount} onCountChange={setCommentCount} canModerate={canManage} autoFocus />}
 
+      {!own && owner.kind === "user" && owner.id && <MuteSheet userId={owner.id} name={owner.name} open={muting} onClose={() => setMuting(false)} />}
       {showShares && <RepostsModal postId={post.id} onClose={() => setShowShares(false)} />}
       {sharing === "profile" && <ShareModal post={post} onClose={() => setSharing(null)} onShared={() => setShareCount((n) => n + 1)} />}
       {sharing === "story" && (

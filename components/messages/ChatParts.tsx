@@ -12,7 +12,9 @@ import {
 } from "react-icons/lu";
 import { Avatar } from "@/components/ui/parts";
 import { mediaUrl } from "@/lib/api/http";
+import { findMomentLink } from "@/lib/api/stories";
 import { followPeople, onAudienceChange, type FollowPerson } from "@/lib/api/social";
+import MomentPreview from "./MomentPreview";
 import CompareKeys from "./CompareKeys";
 import NewMessage from "./NewMessage";
 import PinCodeModal, { type PinMode } from "./PinCode";
@@ -373,6 +375,7 @@ function Bubbles({ messages, title, avatar, lockedNote }: { messages: Message[];
                 {msg.locked ? (
                   <span className={`flex items-center gap-1.5 ${msg.mine ? "text-on-primary/70" : "text-muted"}`}><LuLock size={14} className="shrink-0" />{lockedNote}</span>
                 ) : msg.text}
+                {!msg.locked && msg.text && (() => { const link = findMomentLink(msg.text); return link ? <MomentPreview link={link} mine={msg.mine} /> : null; })()}
               </div>
             </div>
             {note && <p className="mt-0.5 pr-1 text-right text-[11px] text-muted">{note}</p>}

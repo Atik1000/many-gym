@@ -2,20 +2,22 @@
 
 /**
  * Owner-side moment tools: edit (`PATCH /moments/{id}/`), the viewer list (`GET /moments/{id}/viewers/`) and the
- * replies people sent (`GET /moments/{id}/replies/`, `DELETE …/replies/{reply_id}/`).
+ * replies people sent (`GET /moments/{id}/replies/`, `DELETE …/replies/{reply_id}/`), and inviting someone to
+ * collaborate on a moment (`POST /moments/collaborations/`).
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { LuLoaderCircle, LuMessageSquare, LuSave, LuTrash2, LuX } from "react-icons/lu";
+import { LuCheck, LuLoaderCircle, LuMessageSquare, LuSave, LuSearch, LuTrash2, LuUserPlus, LuX } from "react-icons/lu";
 import Modal from "@/components/ui/Modal";
 import { MotionButton } from "@/components/ui/Motion";
 import { Avatar, Select } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
-import { ApiError } from "@/lib/api/http";
+import { ApiError, mediaUrl } from "@/lib/api/http";
 import {
-  LIFETIMES, PRIVACY_LABEL, deleteStoryReply, isHexColor, privacyChoices, storyReplies, storyViewers, updateStory,
+  LIFETIMES, PRIVACY_LABEL, collaborations, deleteStoryReply, inviteCollaborator, isHexColor, privacyChoices, storyReplies, storyViewers, updateStory,
   type Story, type StoryLifetime, type StoryPatch, type StoryPrivacy, type StoryReply, type StoryViewer,
 } from "@/lib/api/stories";
+import { followPeople, type FollowPerson } from "@/lib/api/social";
 import { timeAgo } from "@/lib/posts";
 import { btnGhost, btnPrimary, errorText, hint, input, label } from "@/lib/ui";
 
@@ -235,6 +237,77 @@ export function StoryRepliesModal({ story, onClose, onCount }: { story: Story; o
       {loading && <div className="h-16 animate-pulse rounded-xl bg-background" />}
       {error && <p role="alert" className={errorText}>{error} <button className="font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page || 1))}>Retry</button></p>}
       {!loading && !error && page < pages && <MotionButton className={`${btnGhost} mx-auto`} onClick={() => void load(page + 1)}>Show more</MotionButton>}
+    </Modal>
+  );
+}
+
+/**
+ * Invite someone to collaborate on a moment. The people offered are the ones connected to the moment's owner —
+ * its followers and (for a person) who they follow. An invitation gives the other person no extra access to
+ * the moment; the API sends and lists invitations, so a row simply reads "Invited" once it has gone.
+ */
+export function StoryCollabModal({ story, onClose }: { story: Story; onClose: () => void }) {
+  const toast = useToast();
+  const [people, setPeople] = useState<FollowPerson[] | null>(null);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const owner = story.ownerType === "gym" ? { id: story.gymId, kind: "gym" as const } : { id: story.userId, kind: "user" as const };
+
+  useEffect(() => {
+    let live = true;
+    Promise.allSettled([followPeople(owner, "followers"), owner.kind === "user" ? followPeople(owner, "following") : Promise.resolve([])])
+      .then((lists) => {
+        if (!live) return;
+        const seen = new Set<string>([story.userId]);
+        const rows = lists.flatMap((l) => (l.status === "fulfilled" ? l.value : [])).filter((p) => !seen.has(p.id) && !!seen.add(p.id));
+        setPeople(rows.sort((a, b) => a.name.localeCompare(b.name)));
+      });
+    collaborations()
+      .then((list) => live && setInvited(new Set(list.filter((c) => c.momentId === story.id && c.senderId === owner.id).map((c) => c.recipientId))))
+      .catch(() => undefined);
+    return () => { live = false; };
+    // The owner is derived from the story.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [story.id]);
+
+  const invite = async (p: FollowPerson) => {
+    setBusy(p.id);
+    try {
+      await inviteCollaborator(story.id, p.id);
+      setInvited((s) => new Set(s).add(p.id));
+      toast(`Collaboration request sent to ${p.name}`);
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't send that request.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shown = (people ?? []).filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <Modal open title="Invite to collaborate" onClose={onClose}>
+      <p className={hint}>Send a collaboration request for this moment. It doesn&apos;t change who can see the moment.</p>
+      <label className="relative block">
+        <LuSearch size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input type="search" aria-label="Search people" placeholder="Search by name" className={`${input} pl-10`} value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {people === null ? <div className="h-24 animate-pulse rounded-xl bg-background" />
+        : people.length === 0 ? <p className="text-muted">No one to invite yet — collaboration requests go to your followers and the people you follow.</p>
+          : shown.length === 0 ? <p className="text-muted">No one matches “{q.trim()}”.</p>
+            : (
+              <ul className="grid max-h-[46vh] gap-2 overflow-y-auto">
+                {shown.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 rounded-xl bg-background px-3 py-2">
+                    <Avatar name={p.name} size={38} src={mediaUrl(p.avatarUrl) || undefined} />
+                    <b className="min-w-0 flex-1 truncate">{p.name}</b>
+                    {invited.has(p.id)
+                      ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok"><LuCheck size={15} />Invited</span>
+                      : <MotionButton className={btnGhost} disabled={busy === p.id} onClick={() => void invite(p)}><LuUserPlus size={16} />Invite</MotionButton>}
+                  </li>
+                ))}
+              </ul>
+            )}
     </Modal>
   );
 }

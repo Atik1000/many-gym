@@ -8,17 +8,22 @@
  * Each moment is reported as viewed once per session (`POST /moments/{id}/view/`) when it is actually shown.
  *
  * Someone else's moment has a "Send message" box (`POST /moments/{id}/reply/`), which pauses playback while
- * it has focus; your own shows how many replies came in and opens them.
+ * it has focus. A moment takes one reply per person: once it is sent, the box is replaced by what was sent, and
+ * stays that way on every later visit (`has_replied` / `my_reply`). Your own moment shows how many replies came
+ * in and opens them.
+ *
+ * A video adds its own controls — play/pause and sound on/off; the sound choice carries over to the next video.
+ * Every moment has a link (`momentLink`) anyone can copy; whoever opens it sees only what they are allowed to.
  */
 import { useEffect, useRef, useState } from "react";
-import { LuEye, LuGlobe, LuLock, LuMessageCircle, LuNewspaper, LuPencil, LuSend, LuTrash2, LuUsers, LuX } from "react-icons/lu";
+import { LuCheck, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/http";
-import { PRIVACY_LABEL, REPLY_MAX, deleteStory, recordStoryView, replyToStory, timeLeft, type Story, type StoryBucket } from "@/lib/api/stories";
+import { PRIVACY_LABEL, REPLY_MAX, deleteStory, momentLink, recordStoryView, replyToStory, timeLeft, type Story, type StoryBucket } from "@/lib/api/stories";
 import { timeAgo } from "@/lib/posts";
 import Reactions from "./Reactions";
-import { StoryEditModal, StoryRepliesModal, StoryViewersModal } from "./StoryManage";
+import { StoryCollabModal, StoryEditModal, StoryRepliesModal, StoryViewersModal } from "./StoryManage";
 
 const IMAGE_MS = 5000;
 /** A press shorter than this is a tap (navigate); longer is a hold (pause only). */
@@ -29,9 +34,11 @@ const reported = new Set<string>();
 
 const firstUnviewed = (b: StoryBucket | undefined) => Math.max(0, b ? b.stories.findIndex((s) => !s.viewed) : 0);
 
-export default function StoryViewer({ buckets, start, canManage, onClose, onViewed, onChanged, onDeleted }: {
+export default function StoryViewer({ buckets, start, startAt, canManage, onClose, onViewed, onChanged, onDeleted }: {
   buckets: StoryBucket[];
   start: number;
+  /** Open on this moment (a moment link) rather than the first unviewed one. */
+  startAt?: string;
   canManage: (s: Story) => boolean;
   onClose: () => void;
   onViewed: (id: string) => void;
@@ -39,10 +46,16 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
   onDeleted: (id: string) => void;
 }) {
   const toast = useToast();
-  const [pos, setPos] = useState(() => ({ b: start, i: firstUnviewed(buckets[start]) }));
+  const [pos, setPos] = useState(() => {
+    const at = startAt ? (buckets[start]?.stories.findIndex((s) => s.id === startAt) ?? -1) : -1;
+    return { b: start, i: at >= 0 ? at : firstUnviewed(buckets[start]) };
+  });
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [sub, setSub] = useState<null | "edit" | "viewers" | "replies" | "delete">(null);
+  const [sub, setSub] = useState<null | "edit" | "viewers" | "replies" | "delete" | "collab">(null);
+  // Video controls. Pausing belongs to one moment; the sound choice carries on to the next video.
+  const [pausedId, setPausedId] = useState("");
+  const [muted, setMuted] = useState(false);
   // The reply box: typing holds the moment, like the reaction picker does.
   const [reply, setReply] = useState("");
   const [replying, setReplying] = useState(false);
@@ -53,7 +66,8 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
   const index = bucket && story ? bucket.stories.indexOf(story) : 0;
   // The reaction picker or the who-reacted list is open: hold the story, and leave the keyboard to it.
   const [reacting, setReacting] = useState(false);
-  const running = !held && !hidden && !sub && !reacting && !replying && !reply;
+  const paused = !!story && pausedId === story.id;
+  const running = !held && !hidden && !sub && !reacting && !replying && !reply && !paused;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
@@ -136,7 +150,9 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
     };
     const v = videoRef.current;
     if (kind === "video" && v) {
-      if (running) v.play().catch(() => { v.muted = true; v.play().catch(() => { videoFailed.current = true; }); });
+      v.muted = muted;
+      // A browser may refuse to start a video with sound before the person has touched the page: play it silent.
+      if (running) v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => { videoFailed.current = true; }); });
       else v.pause();
     }
     if (!running) {
@@ -161,7 +177,7 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [storyId, kind, running]);
+  }, [storyId, kind, running, muted]);
 
   if (!bucket || !story) return null;
 
@@ -173,7 +189,17 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
     if (go && quick) go();
   };
   const zone = "absolute inset-y-0 z-10 cursor-pointer select-none outline-none [-webkit-tap-highlight-color:transparent]";
+  const round = "grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
   const chip = "inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur";
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(momentLink(story));
+      toast("Moment link copied");
+    } catch {
+      toast("Couldn't copy the link.");
+    }
+  };
 
   const remove = async () => {
     setSub(null);
@@ -192,11 +218,13 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
     if (!text || sending) return;
     setSending(true);
     try {
-      await replyToStory(story.id, text);
+      const sent = await replyToStory(story.id, text);
       setReply("");
       toast(`Message sent to ${bucket.ownerName}`);
-      onChanged({ ...story, replies: story.replies + 1 });
+      onChanged({ ...story, replies: story.replies + 1, replied: true, myReply: sent.message || text });
     } catch (e) {
+      // Already replied (from another device, say): show it as replied rather than offering the box again.
+      if (e instanceof ApiError && e.status === 400 && /already/i.test(e.message)) { setReply(""); onChanged({ ...story, replied: true }); }
       toast(e instanceof ApiError ? e.message : "Couldn't send that message.");
     } finally {
       setSending(false);
@@ -241,6 +269,13 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
               <span className={chip}>{story.privacy === "public" ? <LuGlobe size={12} /> : story.privacy === "followers" ? <LuUsers size={12} /> : <LuLock size={12} />}{PRIVACY_LABEL[story.privacy]}</span>
               <button type="button" aria-label="Close moments" onClick={onClose} className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><LuX size={18} /></button>
             </div>
+            <div className="pointer-events-auto mt-2 flex justify-end gap-2">
+              {story.kind === "video" && (<>
+                <button type="button" className={round} aria-label={paused ? "Play video" : "Pause video"} title={paused ? "Play" : "Pause"} onClick={() => setPausedId(paused ? "" : story.id)}>{paused ? <LuPlay size={16} /> : <LuPause size={16} />}</button>
+                <button type="button" className={round} aria-label={muted ? "Turn sound on" : "Turn sound off"} title={muted ? "Sound off" : "Sound on"} aria-pressed={!muted} onClick={() => setMuted((v) => !v)}>{muted ? <LuVolumeX size={16} /> : <LuVolume2 size={16} />}</button>
+              </>)}
+              <button type="button" className={round} aria-label="Copy moment link" title="Copy link" onClick={() => void copyLink()}><LuLink2 size={16} /></button>
+            </div>
             <span className="sr-only" aria-live="polite">Moment {index + 1} of {bucket.stories.length}{held ? ", paused" : ""}</span>
           </div>
 
@@ -261,6 +296,7 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
                 <div className="pointer-events-auto flex flex-wrap items-center gap-2">
                   <button type="button" className={chip} onClick={() => setSub("viewers")}><LuEye size={13} />{story.views} view{story.views === 1 ? "" : "s"}</button>
                   <button type="button" className={chip} onClick={() => setSub("replies")}><LuMessageCircle size={13} />{story.replies} repl{story.replies === 1 ? "y" : "ies"}</button>
+                  {!story.expired && !story.archived && <button type="button" className={chip} onClick={() => setSub("collab")}><LuUserPlus size={13} />Collaborate</button>}
                   {story.archived && <span className={chip}>Archived</span>}
                   <span className="ml-auto flex gap-2">
                     <button type="button" aria-label="Edit moment" title="Edit" className={chip} onClick={() => setSub("edit")}><LuPencil size={13} /></button>
@@ -268,7 +304,13 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
                   </span>
                 </div>
               )}
-              {!manage && !story.expired && (
+              {!manage && story.replied && (
+                <p className="rounded-2xl border border-white/25 bg-black/30 px-4 py-2.5 text-[15px] backdrop-blur" aria-label="Your reply">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-white/75"><LuCheck size={13} />You replied</span>
+                  {story.myReply && <span className="mt-0.5 block whitespace-pre-wrap break-words">{story.myReply}</span>}
+                </p>
+              )}
+              {!manage && !story.replied && !story.expired && (
                 <form className="pointer-events-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void sendReply(); }}>
                   <input value={reply} maxLength={REPLY_MAX} disabled={sending} aria-label={`Send a message to ${bucket.ownerName}`}
                     placeholder={`Send message to ${bucket.ownerName}…`}
@@ -285,6 +327,7 @@ export default function StoryViewer({ buckets, start, canManage, onClose, onView
       </div>
 
       {sub === "edit" && <StoryEditModal story={story} onClose={() => setSub(null)} onSaved={onChanged} />}
+      {sub === "collab" && <StoryCollabModal story={story} onClose={() => setSub(null)} />}
       {sub === "viewers" && <StoryViewersModal story={story} onClose={() => setSub(null)} />}
       {sub === "replies" && <StoryRepliesModal story={story} onClose={() => setSub(null)} onCount={(n) => onChanged({ ...story, replies: n })} />}
       <ConfirmModal open={sub === "delete"} title="Delete moment?" onClose={() => setSub(null)} onConfirm={() => void remove()}

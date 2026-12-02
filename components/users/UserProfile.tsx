@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { LuArrowLeft, LuCake, LuCamera, LuImage, LuExternalLink, LuGraduationCap, LuHouse, LuLock, LuMail, LuMapPin, LuMessageSquare, LuPencil, LuPhone, LuQuote, LuUser, LuUserX } from "react-icons/lu";
+import { LuArrowLeft, LuCake, LuCamera, LuImage, LuExternalLink, LuGraduationCap, LuHouse, LuLock, LuMail, LuMapPin, LuMessageSquare, LuPencil, LuPhone, LuQuote, LuUser, LuUserX, LuVolumeX } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { useAuth } from "@/components/AuthProvider";
 import { Composer, type PostDraft } from "@/components/studio/Feed";
@@ -28,6 +28,7 @@ import { fmtDate } from "@/lib/dates";
 import type { Post } from "@/lib/posts";
 import { btnGhost, btnPrimary, card } from "@/lib/ui";
 import FollowButton from "./FollowButton";
+import MuteSheet from "./MuteSheet";
 import PhotoControl from "./PhotoControl";
 
 type Problem = { icon: IconType; title: string; hint: string };
@@ -64,6 +65,7 @@ export default function UserProfile() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [followState, setFollowState] = useState<social.FollowState>("none");
   const [requestId, setRequestId] = useState<string | undefined>(undefined);
+  const [muting, setMuting] = useState(false);
   const mine = !!user && user.id === id;
   // A post goes wherever the token points: in a gym's context it would land on the gym's wall, not here.
   const canPost = mine && !me?.gymId;
@@ -240,6 +242,8 @@ export default function UserProfile() {
             <span className="flex flex-wrap items-center gap-2">
               <Link href={`/messages?user=${encodeURIComponent(about.user_id || id)}`} className={btnGhost}><LuMessageSquare size={17} />Message</Link>
               <FollowButton key={followState} userId={about.user_id || id} name={name} initial={followState} requestId={requestId} onState={setFollowState} />
+              <MotionButton className={btnGhost} onClick={() => setMuting(true)} aria-haspopup="dialog"><LuVolumeX size={17} />Mute</MotionButton>
+              <MuteSheet userId={about.user_id || id} name={name} open={muting} onClose={() => setMuting(false)} />
             </span>
           )}
         </div>

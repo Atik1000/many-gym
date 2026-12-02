@@ -46,8 +46,8 @@ export const PERSONAL_NAV: NavItem[] = [
 ];
 
 /** Every route that works without a gym. The single source of truth for the gate in AuthProvider. */
-export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/connections", "/users", "/messages", "/settings", "/create-gym", "/my-diet"];
+export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/connections", "/moments", "/users", "/messages", "/settings", "/create-gym", "/my-diet"];
 export const isPersonalPath = (pathname: string) => PERSONAL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 // pages reachable without a sidebar entry still need a title for the sidebar header
-export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/messages": "Messages", "/find-people": "People", "/connections": "People", "/my-diet": "My Diet Plan" };
+export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/messages": "Messages", "/find-people": "People", "/connections": "People", "/moments": "Moments", "/my-diet": "My Diet Plan" };

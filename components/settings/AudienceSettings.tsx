@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/parts";
 import type { UserSettingPatch } from "@/lib/api/user-settings";
 import { card, hint, label } from "@/lib/ui";
 import FollowRequests from "./FollowRequests";
+import MomentAudience from "./MomentAudience";
 import Switch from "./Switch";
 import { useUserSettings } from "./useUserSettings";
 
@@ -66,6 +67,8 @@ export default function AudienceSettings() {
           {settings.is_private && <p className={`${hint} -mt-1 mb-3`}>Your profile is private, so people always send a request first, whatever this is set to.</p>}
         </div>
       </section>
+
+      <MomentAudience />
 
       <section className={`${card} p-6`}>
         <FollowRequests />

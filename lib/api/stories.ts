@@ -79,6 +79,10 @@ export type Story = {
   /** `replies_count` — messages people sent in reply. */
   replies: number;
   viewed: boolean;
+  /** The viewer has sent their one reply to this moment (it stays true even if that reply is deleted). */
+  replied: boolean;
+  /** The text of that reply; empty once it has been deleted. */
+  myReply: string;
 };
 
 export type StoryBucket = {
@@ -166,6 +170,8 @@ export function storyFromApi(raw: unknown): Story {
     reactions: num(o.reactions_count),
     replies: num(o.replies_count ?? o.comments_count),
     viewed: !!o.has_viewed,
+    replied: o.has_replied === true,
+    myReply: str(o.my_reply),
   };
 }
 
@@ -240,6 +246,104 @@ export const storyViewers = async (id: string, page = 1, pageSize = 20): Promise
       viewedAt: str(o.viewed_at),
     };
   });
+
+// ---------------------------------------------------------------- containers and links
+
+/**
+ * Every profile has one **moments container** — its active moments — and both it and each moment in it have
+ * a link. A moment's link is its container's link plus the moment's id, so the link alone says whose it is:
+ *
+ *   container  /moments/{user_id}             /moments/gyms/{gym_id}
+ *   moment     /moments/{user_id}/{moment}    /moments/gyms/{gym_id}/{moment}
+ *
+ * Those are this app's pages; the API's own form is `/api/v1/moments/containers/…` with the same tail. Whoever
+ * opens a link sees what *they* are allowed to see — it carries no access from the person who copied it.
+ */
+export type MomentRef = { ownerType: StoryOwnerType; ownerId: string; momentId?: string };
+
+const tailOf = (r: MomentRef) => `${r.ownerType === "gym" ? "gyms/" : ""}${enc(r.ownerId)}/${r.momentId ? `${enc(r.momentId)}/` : ""}`;
+
+/** The in-app path of a container or one of its moments. */
+export const momentPath = (r: MomentRef) => `/moments/${tailOf(r).replace(/\/$/, "")}`;
+
+/** The link to copy for a moment: this site's page for it. */
+export const momentLink = (s: Pick<Story, "id" | "ownerType" | "userId" | "gymId">) =>
+  `${typeof window === "undefined" ? "" : window.location.origin}${momentPath({ ownerType: s.ownerType, ownerId: s.ownerType === "gym" ? s.gymId : s.userId, momentId: s.id })}`;
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const LINK = new RegExp(`https?://[^\\s/]+(?:/api/v1)?/(?:moments|stories)/(?:containers/)?(gyms/)?(${UUID})(?:/(${UUID}))?/?(?=$|[\\s?#])`, "i");
+
+/** The first moment (or container) link in a piece of text — this site's form or the API's — if there is one. */
+export function findMomentLink(text: string): (MomentRef & { url: string }) | null {
+  const m = LINK.exec(text);
+  if (!m) return null;
+  return { url: m[0], ownerType: m[1] ? "gym" : "user", ownerId: m[2], momentId: m[3] || undefined };
+}
+
+/** `GET /moments/containers/{user_id}/` (or `…/gyms/{gym_id}/`) — the profile's active moments the viewer may see. */
+export const momentContainer = async (r: Omit<MomentRef, "momentId">): Promise<Story[]> =>
+  list(obj(await at<unknown>("GET", `containers/${tailOf(r)}`)).moments).map(storyFromApi);
+
+/** `GET /moments/containers/…/{moment_id}/` — one active moment by its link; 403/404 when the viewer may not see it. */
+export const momentByLink = async (r: MomentRef): Promise<Story> => storyFromApi(await at<unknown>("GET", `containers/${tailOf(r)}`));
+
+// ---------------------------------------------------------------- who can see my moments
+
+export type MomentAudienceMode = "everyone" | "followers" | "except_followers" | "only_followers";
+export type MomentAudience = { mode: MomentAudienceMode; followerIds: string[] };
+
+export const AUDIENCE_MODES: [MomentAudienceMode, string][] = [
+  ["everyone", "Everyone"],
+  ["followers", "Followers"],
+  ["except_followers", "Followers, except…"],
+  ["only_followers", "Only these followers…"],
+];
+/** The two modes that carry a list of followers. */
+export const picksFollowers = (m: MomentAudienceMode) => m === "except_followers" || m === "only_followers";
+
+const audienceFromApi = (raw: unknown): MomentAudience => {
+  const o = obj(raw);
+  const mode = AUDIENCE_MODES.find(([k]) => k === o.mode)?.[0] ?? "everyone";
+  return { mode, followerIds: (Array.isArray(o.follower_ids) ? o.follower_ids : []).map(str).filter(Boolean) };
+};
+
+/** `GET /moments/audience/` — the active profile's setting (the gym's under a gym token). */
+export const getMomentAudience = async () => audienceFromApi(await at<unknown>("GET", "audience/"));
+
+/** `PUT /moments/audience/` — replaces the setting; applies to moments already published too. */
+export const putMomentAudience = async (a: MomentAudience) =>
+  audienceFromApi(await at<unknown>("PUT", "audience/", { body: { mode: a.mode, follower_ids: picksFollowers(a.mode) ? a.followerIds : [] } }));
+
+// ---------------------------------------------------------------- collaboration requests
+
+export type Collaboration = {
+  id: string;
+  momentId: string;
+  senderType: StoryOwnerType;
+  senderId: string;
+  recipientType: StoryOwnerType;
+  recipientId: string;
+  createdAt: string;
+};
+
+/** `GET /moments/collaborations/` — invitations the active profile sent and received, newest first. */
+export const collaborations = async (): Promise<Collaboration[]> =>
+  list(await at<unknown>("GET", "collaborations/")).map((r) => {
+    const o = obj(r);
+    return {
+      id: str(o.id),
+      momentId: str(o.moment_id),
+      senderType: o.sender_type === "gym" ? ("gym" as const) : ("user" as const),
+      senderId: str(o.sender_id),
+      recipientType: o.recipient_type === "gym" ? ("gym" as const) : ("user" as const),
+      recipientId: str(o.recipient_id),
+      createdAt: str(o.created_at),
+    };
+  });
+
+/** `POST /moments/collaborations/` — invite a profile to one of your active moments. Sending twice is harmless. */
+export const inviteCollaborator = (momentId: string, recipientId: string, recipientType: StoryOwnerType = "user") =>
+  at<{ id?: number }>("POST", "collaborations/", { body: { moment_id: momentId, recipient_type: recipientType, recipient_id: recipientId } });
 
 // ---------------------------------------------------------------- writes
 
