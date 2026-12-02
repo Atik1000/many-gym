@@ -4,7 +4,7 @@
  * Real-time messaging transport — the WebSocket half of the ManyGym messaging spec.
  *
  * Connects to `wss://<host>/ws/chat/?token=<access>&gym_id=<gym>&device_id=<device>`. The device id is what the
- * server checks the 7-day Pin Code session against: without a live one, person-to-person messages arrive as
+ * server checks the 30-day Pin Code session against: without a live one, person-to-person messages arrive as
  * `pin_required` instead of `new_message`, and `pin_activated` follows once the code is entered.
  * `unread_count_update` (and the counts on `connection_established` / `incoming_notification`) drive the badge. On connect the server sends
  * `connection_established`; from then on the socket carries live `new_message`, `incoming_notification`,

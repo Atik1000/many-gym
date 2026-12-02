@@ -15,6 +15,7 @@
  * A video adds its own controls — play/pause and sound on/off; the sound choice carries over to the next video.
  * Every moment has a link (`momentLink`) anyone can copy; whoever opens it sees only what they are allowed to.
  */
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
@@ -308,6 +309,8 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
                 <p className="rounded-2xl border border-white/25 bg-black/30 px-4 py-2.5 text-[15px] backdrop-blur" aria-label="Your reply">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-white/75"><LuCheck size={13} />You replied</span>
                   {story.myReply && <span className="mt-0.5 block whitespace-pre-wrap break-words">{story.myReply}</span>}
+                  {/* The server puts the reply in the chat with the owner itself — nothing more is sent from here. */}
+                  {story.ownerType === "user" && <Link href={`/messages?user=${encodeURIComponent(story.userId)}`} className="pointer-events-auto mt-1 inline-block text-xs font-semibold underline">Open in Messages</Link>}
                 </p>
               )}
               {!manage && !story.replied && !story.expired && (

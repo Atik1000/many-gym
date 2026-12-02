@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
+import { LuCircleDashed,
   LuArchive, LuArchiveRestore, LuArrowLeft, LuBan, LuBuilding2, LuCheck, LuEllipsis, LuInbox, LuLock, LuMaximize2, LuMessageCircle, LuMessageSquareOff, LuRefreshCw, LuSearch, LuSend,
   LuShieldAlert, LuShieldCheck, LuSmile, LuSquarePen, LuThumbsUp, LuUser, LuX,
 } from "react-icons/lu";
@@ -19,7 +19,7 @@ import CompareKeys from "./CompareKeys";
 import NewMessage from "./NewMessage";
 import PinCodeModal, { type PinMode } from "./PinCode";
 import { CONTAINERS } from "@/lib/api/messaging-inbox";
-import type { Conversation, Message, Messaging, SearchResult } from "./useMessaging";
+import type { Conversation, Message, Messaging, MomentReply, SearchResult } from "./useMessaging";
 import { wordsOf } from "@/lib/api/message-search";
 
 const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
@@ -27,7 +27,7 @@ const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full text-mute
 // ---------------------------------------------------------------- Pin Code prompt
 
 /**
- * The nudge to set the Pin Code, or to enter it — on a new device, or every 7 days. Shown above the
+ * The nudge to set the Pin Code, or to enter it — on a new device, or every 30 days. Shown above the
  * conversations and above a thread; opening it shows the Pin Code dialog.
  */
 export function KeyBanner({ m }: { m: Messaging; compact?: boolean }) {
@@ -35,7 +35,7 @@ export function KeyBanner({ m }: { m: Messaging; compact?: boolean }) {
   if (m.keyState !== "setup" && m.keyState !== "restore" && !mode) return null;
   const restore = m.keyState === "restore";
   const text = !restore ? "Set a 5-digit Pin Code to keep your messages readable on all your devices."
-    : m.pinLocked && m.holdsBackupKey ? "Your 7-day Pin Code session has ended. New messages are waiting until you enter it."
+    : m.pinLocked && m.holdsBackupKey ? `It's been ${m.pinDays} days since you entered your Pin Code here. New messages are waiting until you enter it.`
       : "Enter your Pin Code to see your messages on this device.";
   return (
     <>
@@ -346,6 +346,24 @@ const STAMP_GAP = 15 * 60_000; // a quiet spell longer than this gets a time lin
 
 const EMOJI = ["😀", "😂", "😍", "🥰", "😎", "🤔", "😢", "👍", "🙏", "💪", "🔥", "🎉", "❤️", "💯", "👏", "🏋️"];
 
+/** What a moment reply was about: the moment's picture and caption, above the reply's own text. */
+function MomentReplyCard({ moment, mine }: { moment: MomentReply; mine: boolean }) {
+  const still = mediaUrl(moment.thumbnailUrl || moment.mediaUrl);
+  const video = /\.(mp4|mov|webm)(\?|$)/i.test(still);
+  return (
+    <span className={`mb-1.5 flex items-center gap-2.5 rounded-xl border px-2 py-1.5 text-left ${mine ? "border-on-primary/20 bg-on-primary/10" : "border-line bg-surface"}`}>
+      {still && (video
+        ? <video src={still} muted playsInline preload="metadata" className="h-14 w-10 shrink-0 rounded-md bg-black object-cover" />
+        // eslint-disable-next-line @next/next/no-img-element
+        : <img src={still} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md bg-black object-cover" />)}
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[12px] font-semibold opacity-80"><LuCircleDashed size={13} />{mine ? "You replied to their moment" : "Replied to your moment"}</span>
+        {moment.caption && <span className="block truncate text-[13px] opacity-80">{moment.caption}</span>}
+      </span>
+    </span>
+  );
+}
+
 function Bubbles({ messages, title, avatar, lockedNote }: { messages: Message[]; title: string; avatar: string; lockedNote: string }) {
   let lastMine = -1;
   for (let i = messages.length - 1; i >= 0; i--) if (messages[i].mine) { lastMine = i; break; }
@@ -374,8 +392,11 @@ function Bubbles({ messages, title, avatar, lockedNote }: { messages: Message[];
                 className={`max-w-[75%] whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 leading-snug ${shape} ${msg.mine ? "bg-primary text-on-primary" : "bg-background text-foreground"} ${msg.pending ? "opacity-70" : ""}`}>
                 {msg.locked ? (
                   <span className={`flex items-center gap-1.5 ${msg.mine ? "text-on-primary/70" : "text-muted"}`}><LuLock size={14} className="shrink-0" />{lockedNote}</span>
-                ) : msg.text}
-                {!msg.locked && msg.text && (() => { const link = findMomentLink(msg.text); return link ? <MomentPreview link={link} mine={msg.mine} /> : null; })()}
+                ) : (<>
+                  {msg.moment && <MomentReplyCard moment={msg.moment} mine={msg.mine} />}
+                  {msg.text}
+                </>)}
+                {!msg.locked && !msg.moment && msg.text && (() => { const link = findMomentLink(msg.text); return link ? <MomentPreview link={link} mine={msg.mine} /> : null; })()}
               </div>
             </div>
             {note && <p className="mt-0.5 pr-1 text-right text-[11px] text-muted">{note}</p>}
@@ -518,7 +539,7 @@ export function Thread({ m, compact = false, onBack, onClose, fullHref }: { m: M
           <div className="grid place-items-center gap-2 py-12 text-center">
             <span className="grid h-14 w-14 place-items-center rounded-full bg-warn-bg text-warn"><LuLock size={24} /></span>
             <b className="text-lg">Enter your Pin Code to see messages</b>
-            <p className="max-w-xs text-muted">New messages wait until you enter it. You&apos;ll be asked again in 7 days.</p>
+            <p className="max-w-xs text-muted">New messages wait until you enter it. You&apos;ll be asked again in {m.pinDays} days.</p>
             <button onClick={() => setPinMode(m.keyState === "setup" ? "setup" : "restore")} className="mt-1 rounded-full bg-primary px-4 py-2 font-semibold text-on-primary">Enter Pin Code</button>
           </div>
         ) : m.messages.length === 0 ? (

@@ -23,7 +23,7 @@
  * the other side's devices and backup key, and for this device and the person's own backup key. The backup key
  * is protected by a 5-digit Pin Code — `keyState` says whether this browser still needs it set ("setup") or
  * entered ("restore"). The Pin Code is set once, reset only through Forgot Pin Code (mail OTP), and must be
- * entered on each device every 7 days: until it is, the server holds back person-to-person messages and
+ * entered on each device every 30 days: until it is, the server holds back person-to-person messages and
  * releases them all when it is entered (`pin_activated`).
  *
  * **Containers.** Inbox, Requests, Archived and Spam (`lib/api/messaging-inbox.ts`). Only the inbox notifies
@@ -41,7 +41,7 @@ import {
   authProofFor, createMaster, deviceKeys, isEnvelope, isX25519Public, loadMaster, open as openMessage, openBackup, openEnvelope, publicBundle,
   saveMaster, sealBackup, sealFor, supported, type MasterKey, type Reader,
 } from "@/lib/api/e2ee";
-import { backupStatus, forgotPin, messageHistory, resetPin, saveBackup, verifyPin, verifyResetOtp, type BackupStatus } from "@/lib/api/messaging-keys";
+import { PIN_SESSION_DAYS, backupStatus, forgotPin, messageHistory, resetPin, saveBackup, verifyPin, verifyResetOtp, type BackupStatus } from "@/lib/api/messaging-keys";
 import {
   acceptRequest, blockMessages, conversationDetail, listConversations, moveConversation, readUnreadConversations, setUnreadConversations, subscribeUnreadConversations,
   unblockMessages, unreadCount, CONTAINERS, type Container,
@@ -65,7 +65,30 @@ export type Conversation = {
   disabledReason?: string;
 };
 export type Scope = "personal" | "gym";
-export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean };
+/** The moment a message is a reply to (`nonce: "moment_reply"`): enough to show what was replied to. */
+export type MomentReply = { momentId: string; mediaUrl: string; thumbnailUrl: string; caption: string };
+export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean; moment?: MomentReply };
+
+/**
+ * A reply to a moment reaches the chat as a message the **server** wrote, so it is not encrypted to anyone:
+ * `nonce` is the literal `moment_reply` and `ciphertext` is base64 JSON describing the moment and the text
+ * (which is also in `message`). Read here instead of being handed to the decryptor, which would report it as
+ * unreadable. Null for any other message.
+ */
+export function momentReplyOf(r: { ciphertext?: unknown; nonce?: unknown; message?: unknown }): { text: string; moment: MomentReply } | null {
+  if (r.nonce !== "moment_reply") return null;
+  let o: Record<string, unknown> = {};
+  try {
+    const bytes = Uint8Array.from(atob(String(r.ciphertext ?? "")), (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (parsed && typeof parsed === "object") o = parsed as Record<string, unknown>;
+  } catch { /* the plain `message` still carries the text */ }
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    text: s(r.message) || s(o.message),
+    moment: { momentId: s(o.moment_id) || s(o.story_id), mediaUrl: s(o.media_url), thumbnailUrl: s(o.thumbnail_url), caption: s(o.caption) },
+  };
+}
 /** One chat in the message-text search results, with the matched messages decrypted for the snippet. */
 export type SearchResult = { conversation: Conversation; total: number; hits: { id: string; text: string | null; at: string; mine: boolean }[] };
 
@@ -169,7 +192,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   const [list, setList] = useState<Conversation[]>([]);
   /** Which container of the inbox is showing. */
   const [container, setContainer] = useState<Container>("inbox");
-  /** This browser's device id: the 7-day Pin Code session is tracked per device. Null until read (or unsupported). */
+  /** This browser's device id: the 30-day Pin Code session is tracked per device. Null until read (or unsupported). */
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const deviceIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -220,7 +243,9 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   useEffect(() => { peerReadersRef.current = peerReaders; }, [peerReaders]);
 
   /** Opens a stored or live message: v2 with this device or the restored backup key, v1 with the peer's identity key. */
-  const decode = useCallback(async (r: { ciphertext?: unknown; nonce?: unknown; encrypted_keys?: unknown }, legacyPeer: string | null) => {
+  const decode = useCallback(async (r: { ciphertext?: unknown; nonce?: unknown; encrypted_keys?: unknown; message?: unknown }, legacyPeer: string | null) => {
+    const reply = momentReplyOf(r);
+    if (reply) return reply.text;
     const cipher = str(r.ciphertext);
     const nonce = str(r.nonce);
     if (!cipher || !nonce) return null;
@@ -310,7 +335,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
             }
           }
           if (prev.some((m) => m.id === id)) return prev;
-          return [...prev, { id: id || crypto.randomUUID(), mine, at: str(wire.sent_at), text, locked: text === null }];
+          return [...prev, { id: id || crypto.randomUUID(), mine, at: str(wire.sent_at), text, locked: text === null, moment: momentReplyOf(wire)?.moment }];
         });
         // We're looking at it — tell the server it's read.
         if (!mine) socketRef.current?.markRead(cid);
@@ -495,7 +520,21 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   }, [meId, deviceId]);
   useEffect(() => { void Promise.resolve().then(loadBackup); }, [loadBackup]);
 
-  /** This device's 7-day Pin Code session has run out (or never started): new messages are held back. */
+  // The session ends on the server at `pin_session_expires_at`, with nothing sent to say so: ask again at
+  // that moment, and whenever the tab comes back (a laptop can sleep straight through it).
+  const expiresAt = backup?.pin_session_active ? backup.pin_session_expires_at ?? null : null;
+  useEffect(() => {
+    const onVisible = () => { if (!document.hidden) void loadBackup(); };
+    document.addEventListener("visibilitychange", onVisible);
+    const ms = expiresAt ? new Date(expiresAt).getTime() - Date.now() : NaN;
+    // setTimeout can't count past ~24.8 days; a longer wait is re-armed by the next status read.
+    const timer = Number.isFinite(ms) ? setTimeout(() => void loadBackup(), Math.min(Math.max(ms, 0) + 1000, 2_000_000_000)) : null;
+    return () => { document.removeEventListener("visibilitychange", onVisible); if (timer) clearTimeout(timer); };
+  }, [expiresAt, loadBackup]);
+  /** Days one device stays unlocked after its Pin Code is entered. */
+  const pinDays = backup?.pin_session_lifetime_days || PIN_SESSION_DAYS;
+
+  /** This device's 30-day Pin Code session has run out (or never started): new messages are held back. */
   const pinLocked = !!backup?.has_backup && !!backup.pin_required;
   const keyState: KeyState = !backup ? "unknown"
     : !backup.has_backup ? "setup"
@@ -516,7 +555,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     await afterPin();
   };
 
-  /** Enters the Pin Code: proves it, takes the backup key back, and starts this device's 7-day session. */
+  /** Enters the Pin Code: proves it, takes the backup key back, and starts this device's 30-day session. */
   const restoreCode = async (code: string) => {
     const st = backup ?? (await backupStatus(did));
     if (!st.salt || !st.kdf_iterations) throw new Error("This Pin Code backup can't be opened here.");
@@ -686,6 +725,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         text,
         locked: text === null,
         read: str(r.delivery_status) === "read" || !!r.read_at,
+        moment: momentReplyOf(r)?.moment,
       };
     }));
 
@@ -939,7 +979,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     list, loading, unread, container, setContainer,
     active, messages, busy, hasOlder, loadingOlder, loadOlder, draft, setDraft, peerKey, canSend, peerBackupKey, peerTyping,
     registered, starting, startProblem, withPerson, noKeyNote,
-    keyState, backup, master, pinLocked, holdsBackupKey, setupCode, restoreCode, requestPinReset, checkResetOtp, finishPinReset,
+    keyState, backup, master, pinLocked, pinDays, holdsBackupKey, setupCode, restoreCode, requestPinReset, checkResetOtp, finishPinReset,
     moveTo, accept, setMessageBlock, unblockPerson,
     openConversation, closeConversation, startWith, openWithUser, send, emitTyping, refresh, registerDevice,
   };

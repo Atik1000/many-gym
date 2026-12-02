@@ -4,7 +4,7 @@
  * The 5-digit Pin Code that protects the person's message keys.
  *
  *   setup   — choose it (twice). It can be set only once.
- *   restore — enter it: on a new device, and on every device once its 7-day session runs out. Until then the
+ *   restore — enter it: on a new device, and on every device once its 30-day session runs out. Until then the
  *             server holds new person-to-person messages back; entering it releases them all.
  *   forgot  — Forgot Pin Code: a one-time code by email, then a new Pin Code. Other devices have to enter
  *             the new one.
@@ -100,10 +100,10 @@ export default function PinCodeModal({ m, mode: initial, onClose }: { m: Messagi
     step === "send" ? "We'll email you a one-time code. Enter it here, then choose a new Pin Code."
       : step === "otp" ? `Enter the ${OTP_LEN}-digit code we sent to ${email || "your email"}.`
         : step === "confirm" ? "Enter the same Pin Code again to confirm it."
-          : mode === "setup" ? "Choose 5 digits. You can set it only once, so pick one you'll remember. You'll enter it every 7 days, and on any new device, to see your messages."
+          : mode === "setup" ? `Choose 5 digits. You can set it only once, so pick one you'll remember. You'll enter it every ${m.pinDays} days, and on any new device, to see your messages.`
             : mode === "forgot" ? "Choose a new 5-digit Pin Code."
-              : sessionEnded ? "It's been 7 days. Enter your Pin Code to see new messages — anything that arrived meanwhile comes through straight away."
-                : "Enter your 5-digit Pin Code to read your messages on this device.";
+              : sessionEnded ? `It's been ${m.pinDays} days. Enter your Pin Code to see new messages — anything that arrived meanwhile comes through straight away.`
+                : "Enter your 5-digit Pin Code to read your messages on this device. Your full history syncs once it's in.";
   const button = busy ? (step === "send" ? "Sending…" : "Checking…")
     : step === "send" ? "Email me a code" : step === "otp" ? "Verify code" : step === "confirm" ? "Save Pin Code" : mode === "restore" ? "Unlock messages" : "Next";
   const ready = step === "send" || (step === "otp" ? otp.length === OTP_LEN : (step === "confirm" ? confirm : first).length === LEN);

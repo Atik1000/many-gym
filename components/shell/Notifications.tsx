@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LuBanknote, LuBell, LuCalendarClock, LuCheck, LuCheckCheck, LuHeart, LuLoaderCircle, LuMail, LuMessageSquare, LuPartyPopper, LuReply, LuTimer, LuTrash2, LuUserPlus, LuX } from "react-icons/lu";
+import { LuAtSign, LuBanknote, LuBell, LuCalendarClock, LuCheck, LuCheckCheck, LuDumbbell, LuHeart, LuLoaderCircle, LuMail, LuMessageSquare, LuPartyPopper, LuReply, LuTimer, LuTrash2, LuUserPlus, LuUtensils, LuX } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
@@ -24,7 +24,7 @@ import { accountSlug, postPath, timeAgo } from "@/lib/posts";
 import { PUSH_EVENT, enablePush, listenForPush, pushState, resumePush } from "@/lib/push";
 import { today } from "@/lib/dates";
 import { LEADS_KEY, leadName, nextMoveOf, type Lead } from "@/lib/leads";
-import { FOLLOW_REQUESTS_EVENT, followRequests } from "@/lib/api/social";
+import { FOLLOW_REQUESTS_EVENT, followRequests, followRequestsChanged } from "@/lib/api/social";
 import { MEMBER_REQUESTS_EVENT, pendingMemberRequestCount } from "@/lib/api/member-requests";
 import { MEMBERS_KEY, currentMembership, fullName, isExpiringSoon, paymentStatus, type Member } from "@/lib/members";
 
@@ -42,7 +42,12 @@ const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${li
 type Filter = "all" | "unread";
 
 const TYPE_ICON: Record<NotificationType, { icon: IconType; tone: string }> = {
+  post_liked: { icon: LuHeart, tone: "bg-bad-bg text-bad" },
   reaction: { icon: LuHeart, tone: "bg-bad-bg text-bad" },
+  follow_requested: { icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink" },
+  mention_requested: { icon: LuAtSign, tone: "bg-primary-50 text-primary-ink" },
+  workout_assigned: { icon: LuDumbbell, tone: "bg-ok-bg text-ok" },
+  diet_assigned: { icon: LuUtensils, tone: "bg-ok-bg text-ok" },
   comment: { icon: LuMessageSquare, tone: "bg-primary-50 text-primary-ink" },
   comment_reply: { icon: LuReply, tone: "bg-primary-50 text-primary-ink" },
   member_request: { icon: LuUserPlus, tone: "bg-ok-bg text-ok" },
@@ -65,8 +70,11 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
   const toast = useToast();
   const [rows, setRows] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
+  /** Pages loaded so far (0 before the first), and the cursor for the one after. */
   const [page, setPage] = useState(0);
+  const cursorRef = useRef<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [answering, setAnswering] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -83,15 +91,16 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
     setLoading(true);
     setError("");
     try {
-      const res = await api.listNotifications({ unread: which === "unread", page: next });
+      const res = await api.listNotifications({ unread: which === "unread", cursor: next === 1 ? null : cursorRef.current });
       if (mine !== run.current) return;
       setRows((prev) => {
         if (next === 1) return res.rows;
         const seen = new Set(prev.map((n) => n.id));
         return [...prev, ...res.rows.filter((n) => !seen.has(n.id))];
       });
+      cursorRef.current = res.nextCursor;
       setPage(next);
-      setHasMore(res.hasMore && res.rows.length > 0);
+      setHasMore(res.hasMore);
     } catch (e) {
       if (mine === run.current) setError(problem(e, "Couldn't load notifications."));
     } finally {
@@ -135,8 +144,31 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
     if (n.read) return;
     setRows((l) => l.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     setUnread((c) => Math.max(0, c - 1));
-    api.markNotificationRead(n.id).catch(refreshCount);
+    api.markNotificationRead(n.id, n.version)
+      // Something new joined the item since it was drawn: the server kept it unread, so show what it sent back.
+      .then((cur) => { if (!cur.id || cur.read) return; setRows((l) => l.map((x) => (x.id === cur.id ? cur : x))); refreshCount(); })
+      .catch(refreshCount);
   }, [refreshCount]);
+
+  /** Answers a request from its row (accept, decline, approve), then shows where the request stands now. */
+  const answer = useCallback(async (n: Notification, key: string) => {
+    const path = n.actions[key];
+    if (!path || answering) return;
+    setAnswering(`${n.id}:${key}`);
+    try {
+      await api.answerNotification(path);
+    } catch (e) {
+      // 409: answered already (here on another device, or by another reviewer) — the refresh below says how.
+      if (!(e instanceof ApiError && e.status === 409)) toast(problem(e, "Couldn't do that. Try again."));
+    }
+    try {
+      const cur = await api.getNotification(n.id);
+      if (cur.id) setRows((l) => l.map((x) => (x.id === cur.id ? cur : x)));
+      if (!cur.read) markRead(cur);
+    } catch { void load(1, live.current.filter); }
+    if (n.type === "follow_requested") followRequestsChanged();
+    setAnswering("");
+  }, [answering, toast, load, markRead]);
 
   const markAll = useCallback(async () => {
     setWorking(true);
@@ -179,10 +211,20 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
     }
   }, [toast, load]);
 
-  return { rows, unread, page, hasMore, loading, error, working, load, markRead, markAll, remove, clearRead };
+  return { rows, unread, page, hasMore, loading, error, working, answering, load, markRead, markAll, remove, clearRead, answer };
 }
 
-function Row({ n, href, onOpen, onRemove }: { n: Notification; href: string | null; onOpen: () => void; onRemove: () => void }) {
+const ACTION_LABEL: Record<string, string> = { accept: "Accept", approve: "Approve", decline: "Decline", reject: "Decline" };
+const STATUS_LABEL: Record<string, string> = {
+  accepted: "Accepted", approved: "Approved", rejected: "Declined", declined: "Declined", cancelled: "Request withdrawn", unavailable: "No longer available",
+};
+/** Positive decision first. */
+const actionKeys = (n: Notification) => Object.keys(n.actions).sort((a, b) => Number(/decline|reject/.test(a)) - Number(/decline|reject/.test(b)));
+
+function Row({ n, href, onOpen, onRemove, onAnswer, answering }: { n: Notification; href: string | null; onOpen: () => void; onRemove: () => void; onAnswer: (key: string) => void; answering: string }) {
+  // Joining a gym is answered on its own screen (plan, dates, payment), which the row already opens.
+  const keys = n.type === "member_request" ? [] : actionKeys(n);
+  const settled = n.requestStatus && n.requestStatus !== "pending" ? STATUS_LABEL[n.requestStatus] ?? "" : "";
   const { icon: Icon, tone } = TYPE_ICON[n.type];
   const who = n.actorGym ?? n.actor;
   const inner = (
@@ -194,17 +236,30 @@ function Row({ n, href, onOpen, onRemove }: { n: Notification; href: string | nu
       <span className="min-w-0 flex-1 text-left">
         <b className={`block text-[14px] ${n.read ? "font-medium" : "font-semibold"}`}>{n.title || "Notification"}</b>
         {n.body && <span className="line-clamp-2 block break-words text-[13px] text-muted">{n.body}</span>}
-        {n.createdAt && <span className={`block text-xs ${n.read ? "text-muted" : "font-semibold text-primary-ink"}`}>{timeAgo(n.createdAt)}</span>}
+        {n.latestAt && <span className={`block text-xs ${n.read ? "text-muted" : "font-semibold text-primary-ink"}`}>{timeAgo(n.latestAt)}{settled && <span className="font-medium text-muted"> · {settled}</span>}</span>}
       </span>
       {!n.read && <span className="h-3 w-3 shrink-0 rounded-full bg-primary"><span className="sr-only">Unread</span></span>}
     </>
   );
   const main = "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-background";
   return (
-    <li className="group flex items-center gap-1">
+    <li className="group flex flex-wrap items-center gap-1">
       {href
         ? <Link href={href} onClick={onOpen} className={main}>{inner}</Link>
         : <button type="button" onClick={onOpen} className={main}>{inner}</button>}
+      {keys.length > 0 && (
+        <span className="order-last flex w-full gap-2 pb-2 pl-[72px] pr-10">
+          {keys.map((k) => {
+            const no = /decline|reject/.test(k);
+            return (
+              <button key={k} type="button" disabled={!!answering} onClick={() => onAnswer(k)}
+                className={`rounded-full px-4 py-1.5 text-[13px] font-semibold disabled:opacity-60 ${no ? "bg-background text-foreground hover:bg-line" : "bg-primary text-on-primary"}`}>
+                {answering === `${n.id}:${k}` ? "Working…" : ACTION_LABEL[k] ?? k}
+              </button>
+            );
+          })}
+        </span>
+      )}
       <button type="button" onClick={onRemove} aria-label={`Remove notification: ${n.title || n.body}`}
         className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted opacity-100 transition-opacity hover:bg-background hover:text-bad focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
         <LuTrash2 size={15} />
@@ -281,10 +336,13 @@ export default function Notifications() {
     try { localStorage.setItem(READ_KEY, JSON.stringify(next)); window.dispatchEvent(new Event(READ_EVENT)); } catch { /* storage unavailable */ }
   };
   const isUnread = (a: Alert) => !read.includes(idOf(a));
-  const unreadAlerts = alerts.filter(isUnread);
-  const shown = filter === "unread" ? unreadAlerts : alerts;
-
   const server = useServerNotifications(userId, open, filter);
+  // A request the feed already lists row by row doesn't also need its summary line.
+  const listed = (type: Notification["type"]) => server.rows.some((n) => n.type === type && n.requestStatus === "pending");
+  const visibleAlerts = alerts.filter((a) => !(a.key === "follow" && listed("follow_requested")) && !(a.key === "join" && listed("member_request")));
+  const unreadAlerts = visibleAlerts.filter(isUnread);
+  const shown = filter === "unread" ? unreadAlerts : visibleAlerts;
+
   const gymName = !personal ? gym?.overview.name : undefined;
   const hrefOf = (n: Notification) => api.notificationHref(n, {
     userId,
@@ -387,7 +445,7 @@ export default function Notifications() {
                     <p className="px-3 pb-1 pt-3 text-[15px] font-bold">{label}</p>
                     <ul>
                       {list.map((n) => (
-                        <Row key={n.id} n={n} href={hrefOf(n)} onOpen={() => { server.markRead(n); setOpen(false); }} onRemove={() => server.remove(n)} />
+                        <Row key={n.id} n={n} href={hrefOf(n)} onOpen={() => { server.markRead(n); setOpen(false); }} onRemove={() => server.remove(n)} onAnswer={(k) => void server.answer(n, k)} answering={server.answering} />
                       ))}
                     </ul>
                   </div>

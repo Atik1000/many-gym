@@ -4,9 +4,9 @@
  * Messaging routes newer than the committed OpenAPI document, so hand-written:
  *
  *   GET    /messaging/people/search/            — people to message, from the caller's follows + followers only
- *   GET    /messaging/keys/backup/status/            — is there a Pin Code, is this device's 7-day session live
+ *   GET    /messaging/keys/backup/status/            — is there a Pin Code, is this device's 30-day session live
  *   POST   /messaging/keys/backup/                   — set the Pin Code (once only: a second call is 409)
- *   POST   /messaging/keys/backup/verify-pin/        — prove the code: starts a 7-day session, releases held messages
+ *   POST   /messaging/keys/backup/verify-pin/        — prove the code: starts a 30-day session, releases held messages
  *   POST   /messaging/keys/backup/forgot-pin/        — mail a reset OTP
  *   POST   /messaging/keys/backup/verify-reset-otp/  — check that OTP before asking for a new code
  *   POST   /messaging/keys/backup/reset-pin/         — new code with the OTP; ends every other device's session
@@ -21,7 +21,7 @@
  * ever reaches the server. The API's other mode (`{"pin_code": "12345"}`) has the server generate and
  * hold the private key, which would let the server read every message — see docs/e2ee-compare-keys.md.
  *
- * Every call carries this browser's `device_id`, because the 7-day session belongs to the device.
+ * Every call carries this browser's `device_id`, because the 30-day session belongs to the device.
  */
 import { firstAvailable } from "./fallback";
 import { ApiError, request } from "./http";
@@ -58,11 +58,14 @@ export async function searchPeopleToMessage(q: string, limit = 20, signal?: Abor
 
 // ---------------------------------------------------------------- key backup
 
+/** How long one device stays unlocked after its Pin Code is entered, when the server doesn't say. */
+export const PIN_SESSION_DAYS = 30;
+
 export type BackupStatus = {
   has_backup: boolean;
   /** False once a Pin Code exists: it can only be set once. */
   can_set_pin?: boolean;
-  /** True when no Pin Code is set, or this device has a live 7-day session. */
+  /** True when no Pin Code is set, or this device has a live 30-day session. */
   pin_session_active?: boolean;
   /** A Pin Code exists and this device's session has run out (or never started). */
   pin_required?: boolean;
@@ -122,10 +125,10 @@ export const backupStatus = (deviceId?: string) =>
 export const saveBackup = (b: BackupBundle, deviceId?: string) =>
   request<{ backup_public_key: string; key_version: number; pin_session_active?: boolean }>("POST", "/api/v1/messaging/keys/backup/", { body: { ...b, device_id: deviceId } });
 
-/** Proves the code: hands back the encrypted backup and starts this device's 7-day session. */
+/** Proves the code: hands back the encrypted backup and starts this device's 30-day session. */
 export const verifyPin = (authProof: string, deviceId?: string) => {
   const body = { auth_proof: authProof, device_id: deviceId };
-  // The API publishes both; a deployment from before the 7-day session only has restore/.
+  // The API publishes both; a deployment from before the Pin Code session only has restore/.
   return firstAvailable("messaging:verify-pin", [
     { path: "POST /messaging/keys/backup/verify-pin/", call: () => request<RestoreResponse>("POST", "/api/v1/messaging/keys/backup/verify-pin/", { body }) },
     { path: "POST /messaging/keys/backup/restore/", call: () => request<RestoreResponse>("POST", "/api/v1/messaging/keys/backup/restore/", { body }) },

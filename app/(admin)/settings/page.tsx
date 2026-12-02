@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LuBan, LuDumbbell, LuIdCard, LuLock, LuMonitor, LuUser, LuUsers } from "react-icons/lu";
+import { LuBan, LuBell, LuDumbbell, LuIdCard, LuLock, LuMonitor, LuUser, LuUsers } from "react-icons/lu";
 import AccountSettings from "@/components/settings/AccountSettings";
 import AudienceSettings from "@/components/settings/AudienceSettings";
 import BlockingSettings from "@/components/settings/BlockingSettings";
 import DisplaySettings from "@/components/settings/DisplaySettings";
 import GymSettings from "@/components/settings/GymSettings";
+import NotificationSettings from "@/components/settings/NotificationSettings";
 import LoginSecurity from "@/components/settings/LoginSecurity";
 import ProfileAbout from "@/components/settings/ProfileAbout";
 import { card } from "@/lib/ui";
@@ -17,6 +18,7 @@ const TABS = [
   { id: "account", label: "Account", icon: LuUser, View: AccountSettings },
   { id: "profile", label: "Profile", icon: LuIdCard, View: ProfileAbout },
   { id: "security", label: "Login & Security", icon: LuLock, View: LoginSecurity },
+  { id: "notifications", label: "Notifications", icon: LuBell, View: NotificationSettings },
   { id: "display", label: "Display", icon: LuMonitor, View: DisplaySettings },
   { id: "blocking", label: "Blocking", icon: LuBan, View: BlockingSettings },
   { id: "audience", label: "Audience", icon: LuUsers, View: AudienceSettings },

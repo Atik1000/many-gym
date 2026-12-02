@@ -3,9 +3,17 @@
 /**
  * In-app notifications and push device tokens — `/api/v1/notifications/…`.
  *
- * The list is newest first and paginated; `unread-count/` feeds the bell's badge. A notification is read one
- * at a time (`PATCH {id}/read/`), several at once (`batch-read/`) or all together (`mark-all-read/`), and is
- * removed one at a time (`DELETE {id}/`) or, for everything already read, with `clear-read/`.
+ * The feed is one row per *item*, not per action: five likes on one post in a day are a single item ("Sara
+ * and 4 others liked your post") with `actor_count` 5, and each new like bumps its `version`, moves it to the
+ * top (`latest_activity_at`) and makes it unread again. Follow, mention and join requests get an item each,
+ * carrying the request's current `request_status` and the decisions still open (`actions`).
+ *
+ * `unread-count/` feeds the bell's badge and counts items. An item is read one at a time (`PATCH {id}/read/`
+ * with the `version` that was on screen — the server ignores a stale one, so opening an old copy can't hide a
+ * like that arrived since), several at once (`batch-read/`) or all together (`mark-all-read/`), and is removed
+ * one at a time (`DELETE {id}/`) or, for everything already read, with `clear-read/`.
+ *
+ * `preferences/` holds the per-category, per-channel switches (in-app, push, email).
  *
  * Whose notifications these are — the person's, or the gym's while the session is in gym context — comes from
  * the token. The spec also offers an optional `X-Gym-Context` header for that; it is not sent, because this app
@@ -21,8 +29,9 @@ import { firstAvailable } from "./fallback";
 import { mediaUrl, request } from "./http";
 
 export const NOTIFICATION_TYPES = [
-  "reaction", "comment", "comment_reply", "member_request", "member_request_accepted", "member_request_rejected",
-  "gym_invite", "follow", "system",
+  "post_liked", "reaction", "comment", "comment_reply", "follow", "follow_requested", "mention_requested",
+  "workout_assigned", "diet_assigned", "member_request", "member_request_accepted", "member_request_rejected",
+  "gym_invite", "system",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -40,7 +49,17 @@ export type Notification = {
   actionUrl: string;
   read: boolean;
   createdAt: string;
-  /** The person who caused it, when there is one. */
+  /** When the newest action behind it happened — what the feed is ordered by. Falls back to `createdAt`. */
+  latestAt: string;
+  /** The revision that was fetched. Sent back when marking read, so a newer action isn't marked along with it. */
+  version: number;
+  /** How many different people are behind it (a grouped like), 0 when the server doesn't say. */
+  actorCount: number;
+  /** For a request: where it stands now (`pending`, `accepted`, `rejected`, `approved`, `declined`, `cancelled`, `unavailable`). */
+  requestStatus: string;
+  /** The decisions still open on a pending request, as the API paths to POST to. Empty once it is settled. */
+  actions: Record<string, string>;
+  /** The latest person who caused it, when there is one. */
   actor: NotificationParty | null;
   /** The gym page that caused it, when it was done as a gym. */
   actorGym: NotificationParty | null;
@@ -50,7 +69,7 @@ export type Notification = {
   data: Record<string, string>;
 };
 
-export type NotificationPage = { rows: Notification[]; count: number; hasMore: boolean };
+export type NotificationPage = { rows: Notification[]; hasMore: boolean; /** Pass back for the next page; null at the end. */ nextCursor: string | null };
 
 /** Fired on `window` with the raw `notification.alert` payload as `detail`. */
 export const NOTIFICATION_EVENT = "manygym:notification";
@@ -66,6 +85,21 @@ const party = (raw: unknown, nameKey: string, photoKey: string): NotificationPar
   const o = obj(raw);
   const id = str(o.id);
   return id ? { id, name: str(o[nameKey]), avatarUrl: mediaUrl(str(o[photoKey])) } : null;
+};
+
+/**
+ * A decision URL is something the server hands us to POST to with the person's token, so only this API's own
+ * paths are kept — never another origin.
+ */
+const apiPath = (url: string): string => {
+  let path = url;
+  if (/^https?:\/\//i.test(url)) { try { const u = new URL(url); path = u.pathname + u.search; } catch { return ""; } }
+  return path.startsWith("/api/v1/") && !path.includes("..") ? path : "";
+};
+const actionsOf = (raw: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(raw))) { const p = apiPath(str(v)); if (p) out[k] = p; }
+  return out;
 };
 
 /** Reads a REST row and a `notification.alert` socket event alike (the event has no actor or gym). */
@@ -84,6 +118,11 @@ export function notificationFromApi(raw: unknown): Notification {
     actionUrl: str(o.action_url) || data.action_url || "",
     read: o.is_read === true,
     createdAt: str(o.created_at),
+    latestAt: str(o.latest_activity_at) || str(o.created_at),
+    version: Math.max(1, Math.floor(num(o.version))),
+    actorCount: num(o.actor_count),
+    requestStatus: str(o.request_status),
+    actions: actionsOf(o.actions),
     actor: party(o.actor, "full_name", "profile_photo"),
     actorGym: party(o.actor_gym, "name", "logo_url"),
     gym: party(o.gym, "name", "logo_url"),
@@ -103,30 +142,33 @@ export type NotificationFilter = {
   targetType?: string;
   /** … or about one particular thing. */
   targetId?: string;
-  page?: number;
+  /** The `nextCursor` of the page before; leave out for the first page. */
+  cursor?: string | null;
   /** The server caps this at 100. */
   pageSize?: number;
 };
 
-/** Newest first. `unread` narrows to what hasn't been read; `type` to one kind. */
+/**
+ * Latest activity first. `unread` narrows to what hasn't been read; `type` to one kind.
+ *
+ * Paged by cursor rather than page number: the feed reorders itself whenever a grouped item gets a new
+ * action, and numbered pages would then repeat or skip rows.
+ */
 export async function listNotifications(o: NotificationFilter = {}): Promise<NotificationPage> {
-  const page = o.page ?? 1;
-  const raw = await request<unknown>("GET", ROOT, {
+  // The first cursor page is asked for with an empty `cursor=`, which the query builder would drop.
+  const raw = await request<unknown>("GET", o.cursor ? ROOT : `${ROOT}?cursor=`, {
     query: {
       is_read: o.unread ? false : undefined, notification_type: o.type,
       target_type: o.targetType || undefined, target_id: o.targetId || undefined,
-      page, page_size: Math.min(o.pageSize ?? 20, 100),
+      cursor: o.cursor || undefined, page_size: Math.min(o.pageSize ?? 20, 100),
     },
   });
-  // The envelope is what is documented and served; an early schema said a bare array, so take either.
+  // The cursor envelope is what is asked for; a page-number envelope or a bare array is read as one page.
   const env = obj(raw);
   const results = Array.isArray(raw) ? raw : Array.isArray(env.results) ? env.results : [];
   const rows = results.map(notificationFromApi).filter((n) => n.id);
-  return {
-    rows,
-    count: typeof env.count === "number" ? env.count : rows.length,
-    hasMore: env.next != null ? !!env.next : num(env.total_pages) > (num(env.current_page) || page),
-  };
+  const nextCursor = str(env.next_cursor) || null;
+  return { rows, hasMore: !!nextCursor && rows.length > 0, nextCursor };
 }
 
 /** One notification by id — e.g. to fill in the actor and gym a push or socket alert leaves out. */
@@ -138,8 +180,19 @@ export const unreadNotificationCount = async (): Promise<number> =>
 
 // ---------------------------------------------------------------- writes
 
-export const markNotificationRead = async (id: string): Promise<Notification> =>
-  notificationFromApi(await request<unknown>("PATCH", one(id, "read/"), { body: {} }));
+/**
+ * Marks one item read, as of the `version` that was shown. If something new has joined the item since, the
+ * server leaves it unread and answers with the current item — which is what comes back either way.
+ */
+export const markNotificationRead = async (id: string, version = 1): Promise<Notification> =>
+  notificationFromApi(await request<unknown>("PATCH", one(id, "read/"), { body: { version: Math.max(1, version) } }));
+
+/** POSTs one of an item's `actions` (accept, decline, approve). 409 means someone already answered it. */
+export const answerNotification = (path: string): Promise<unknown> => {
+  const safe = apiPath(path);
+  if (!safe) return Promise.reject(new Error("That action isn't available."));
+  return request<unknown>("POST", safe, { body: {} });
+};
 
 /** Returns how many were marked. */
 export const markAllNotificationsRead = async (): Promise<number> =>
@@ -149,7 +202,9 @@ export const markAllNotificationsRead = async (): Promise<number> =>
 const BATCH_MAX = 100;
 
 /** Marks these as read through `batch-read/` (100 at a time) where the server has it, one by one where it doesn't. */
-export function markNotificationsRead(ids: string[]): Promise<number> {
+export function markNotificationsRead(items: { id: string; version: number }[]): Promise<number> {
+  const ids = items.map((i) => i.id);
+  const versionOf = new Map(items.map((i) => [i.id, Math.max(1, i.version)]));
   if (!ids.length) return Promise.resolve(0);
   return firstAvailable<number>("notifications:batch-read", [
     {
@@ -157,14 +212,16 @@ export function markNotificationsRead(ids: string[]): Promise<number> {
       call: async () => {
         let marked = 0;
         for (let i = 0; i < ids.length; i += BATCH_MAX) {
-          marked += num(obj(await request<unknown>("POST", `${ROOT}batch-read/`, { body: { notification_ids: ids.slice(i, i + BATCH_MAX) } })).marked_read_count);
+          const part = ids.slice(i, i + BATCH_MAX);
+          const versions = Object.fromEntries(part.map((id) => [id, versionOf.get(id) ?? 1]));
+          marked += num(obj(await request<unknown>("POST", `${ROOT}batch-read/`, { body: { notification_ids: part, versions } })).marked_read_count);
         }
         return marked;
       },
     },
     {
       path: "PATCH /notifications/{notification_id}/read/",
-      call: async () => (await Promise.allSettled(ids.map(markNotificationRead))).filter((r) => r.status === "fulfilled").length,
+      call: async () => (await Promise.allSettled(items.map((i) => markNotificationRead(i.id, i.version)))).filter((r) => r.status === "fulfilled").length,
     },
   ]);
 }
@@ -213,6 +270,12 @@ export function notificationHref(n: Notification, ctx: { userId?: string; postHr
   switch (n.type) {
     case "member_request":
       return "/members?view=requests";
+    case "follow_requested":
+      return "/connections?tab=requests";
+    case "diet_assigned":
+      return "/my-diet";
+    case "workout_assigned":
+      return null; // no "my routines" page yet
     case "member_request_accepted":
     case "member_request_rejected":
     case "gym_invite":
@@ -222,12 +285,44 @@ export function notificationHref(n: Notification, ctx: { userId?: string; postHr
       return n.actorGym ? `/gyms/${n.actorGym.id}` : n.actor ? `/users/${n.actor.id}` : n.data.actor_id ? `/users/${n.data.actor_id}` : null;
     default:
   }
+  // A reply to a moment lands in the chat with that person; otherwise show the moment's owner (me).
+  if (n.targetType === "moment" || n.data.moment_id) {
+    const from = n.actor?.id || n.data.actor_id;
+    return n.data.conversation_id && from ? `/messages?user=${encodeURIComponent(from)}` : ctx.userId ? `/users/${ctx.userId}` : null;
+  }
   const postId = n.targetType === "post" ? n.targetId : n.data.post_id || (/\/posts\//.test(n.actionUrl) ? (n.actionUrl.match(UUID)?.[0] ?? "") : "");
   if (postId) return ctx.postHref?.(postId) ?? (ctx.userId ? `/users/${ctx.userId}` : null);
   if (n.targetType === "user" && n.targetId) return `/users/${n.targetId}`;
   if (n.targetType === "gym" && n.targetId) return `/gyms/${n.targetId}`;
   return null;
 }
+
+// ---------------------------------------------------------------- preferences
+
+export const PREF_CATEGORIES = ["post_activity", "follows", "mentions", "assignments", "gym_activity", "system"] as const;
+export type PrefCategory = (typeof PREF_CATEGORIES)[number];
+export const PREF_CHANNELS = ["in_app", "push", "email"] as const;
+export type PrefChannel = (typeof PREF_CHANNELS)[number];
+export type NotificationPreference = { category: PrefCategory; channel: PrefChannel; enabled: boolean };
+
+/** What applies until the person changes it: in-app and push on, email off. */
+export const prefDefault = (channel: PrefChannel) => channel !== "email";
+
+const prefOf = (raw: unknown): NotificationPreference | null => {
+  const o = obj(raw);
+  const category = str(o.category) as PrefCategory, channel = str(o.channel) as PrefChannel;
+  return PREF_CATEGORIES.includes(category) && PREF_CHANNELS.includes(channel) ? { category, channel, enabled: o.enabled === true } : null;
+};
+
+/** Every category × channel switch. They belong to the person, the same in every gym. */
+export async function notificationPreferences(): Promise<NotificationPreference[]> {
+  const raw = await request<unknown>("GET", `${ROOT}preferences/`);
+  const rows = Array.isArray(raw) ? raw : Array.isArray(obj(raw).results) ? (obj(raw).results as unknown[]) : [];
+  return rows.map(prefOf).filter((p): p is NotificationPreference => !!p);
+}
+
+export const setNotificationPreference = async (p: NotificationPreference): Promise<NotificationPreference> =>
+  prefOf(await request<unknown>("PATCH", `${ROOT}preferences/`, { body: p })) ?? p;
 
 // ---------------------------------------------------------------- push device tokens
 
