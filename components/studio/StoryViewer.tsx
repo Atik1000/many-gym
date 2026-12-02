@@ -17,11 +17,11 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuCheck, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
+import { LuCheck, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuRepeat2, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/http";
-import { PRIVACY_LABEL, REPLY_MAX, deleteStory, momentLink, recordStoryView, replyToStory, timeLeft, type Story, type StoryBucket } from "@/lib/api/stories";
+import { PRIVACY_LABEL, REPLY_MAX, deleteStory, momentLink, recordStoryView, replyToStory, shareStoryToMoments, timeLeft, type Story, type StoryBucket } from "@/lib/api/stories";
 import { timeAgo } from "@/lib/posts";
 import Reactions from "./Reactions";
 import { StoryCollabModal, StoryEditModal, StoryRepliesModal, StoryViewersModal } from "./StoryManage";
@@ -53,7 +53,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
   });
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [sub, setSub] = useState<null | "edit" | "viewers" | "replies" | "delete" | "collab">(null);
+  const [sub, setSub] = useState<null | "edit" | "viewers" | "replies" | "delete" | "collab" | "share">(null);
   // Video controls. Pausing belongs to one moment; the sound choice carries on to the next video.
   const [pausedId, setPausedId] = useState("");
   const [muted, setMuted] = useState(false);
@@ -193,6 +193,18 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
   const round = "grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
   const chip = "inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur";
 
+  /** Only a public moment that is still running can be shared on. */
+  const canShare = !manage && story.privacy === "public" && !story.expired && !story.archived;
+  const share = async () => {
+    setSub(null);
+    try {
+      await shareStoryToMoments(story.id);
+      toast("Shared to your Moments");
+    } catch (e) {
+      toast(e instanceof ApiError && e.status === 404 ? "That moment is no longer available." : e instanceof ApiError && e.status !== 0 ? e.message : "Couldn't share that moment.");
+    }
+  };
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(momentLink(story));
@@ -275,6 +287,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
                 <button type="button" className={round} aria-label={paused ? "Play video" : "Pause video"} title={paused ? "Play" : "Pause"} onClick={() => setPausedId(paused ? "" : story.id)}>{paused ? <LuPlay size={16} /> : <LuPause size={16} />}</button>
                 <button type="button" className={round} aria-label={muted ? "Turn sound on" : "Turn sound off"} title={muted ? "Sound off" : "Sound on"} aria-pressed={!muted} onClick={() => setMuted((v) => !v)}>{muted ? <LuVolumeX size={16} /> : <LuVolume2 size={16} />}</button>
               </>)}
+              {canShare && <button type="button" className={round} aria-label="Share to your Moments" title="Share to your Moments" onClick={() => setSub("share")}><LuRepeat2 size={16} /></button>}
               <button type="button" className={round} aria-label="Copy moment link" title="Copy link" onClick={() => void copyLink()}><LuLink2 size={16} /></button>
             </div>
             <span className="sr-only" aria-live="polite">Moment {index + 1} of {bucket.stories.length}{held ? ", paused" : ""}</span>
@@ -333,6 +346,8 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
       {sub === "collab" && <StoryCollabModal story={story} onClose={() => setSub(null)} />}
       {sub === "viewers" && <StoryViewersModal story={story} onClose={() => setSub(null)} />}
       {sub === "replies" && <StoryRepliesModal story={story} onClose={() => setSub(null)} onCount={(n) => onChanged({ ...story, replies: n })} />}
+      <ConfirmModal open={sub === "share"} title="Share to your Moments?" confirmLabel="Share" danger={false} onClose={() => setSub(null)} onConfirm={() => void share()}
+        body={<>This moment will appear in your Moments for anyone to see, until the original runs out. {story.ownerType === "gym" ? story.gymName : story.userName} will be told you shared it.</>} />
       <ConfirmModal open={sub === "delete"} title="Delete moment?" onClose={() => setSub(null)} onConfirm={() => void remove()}
         body={<>This moment and its views will be removed for everyone. This can&apos;t be undone.</>} />
     </>

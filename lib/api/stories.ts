@@ -57,6 +57,8 @@ export type Story = {
   gymName: string;
   gymAvatarUrl: string;
   sourcePostId: string;
+  /** Set when this moment is someone else's, shared on: the original moment's id. */
+  sourceStoryId: string;
   sourcePost: StorySourcePost | null;
   /** Best URL for playback (the server already prefers optimised over original). */
   mediaUrl: string;
@@ -157,6 +159,7 @@ export function storyFromApi(raw: unknown): Story {
     kind: o.media_type === "video" ? "video" : "image",
     processing: str(o.processing_status),
     durationSeconds: typeof o.duration_seconds === "number" ? o.duration_seconds : null,
+    sourceStoryId: str(o.source_story_id),
     caption: str(o.caption),
     backgroundColor: str(o.background_color),
     lifetimeHours: num(o.lifetime_hours) || DEFAULT_LIFETIME,
@@ -423,6 +426,23 @@ export async function sharePostToStory(postId: string, d: Omit<StoryDraft, "sour
     if (e instanceof ApiError && e.status === 400 && e.fieldErrors().target) return storyFromApi(await send("story"));
     throw e;
   }
+}
+
+/** Fired on `window` when the signed-in account's own moments change from outside the tray. */
+export const MOMENTS_EVENT = "manygym:moments";
+
+/**
+ * Shares someone else's moment on the signed-in account's own Moments (`POST /moments/` with
+ * `source_story_id`). The picture or video and the time it disappears come from the original, so nothing is
+ * uploaded and no lifetime is sent. The original must be public and still running; its owner is notified.
+ */
+export async function shareStoryToMoments(storyId: string, d: { privacy?: StoryPrivacy; caption?: string; backgroundColor?: string } = {}): Promise<Story> {
+  const caption = d.caption?.trim();
+  const made = storyFromApi(await at<unknown>("POST", "", {
+    body: { source_story_id: storyId, privacy: d.privacy ?? "public", caption: caption || undefined, background_color: d.backgroundColor || undefined },
+  }));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(MOMENTS_EVENT));
+  return made;
 }
 
 export type StoryPatch = {

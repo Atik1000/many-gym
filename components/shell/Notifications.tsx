@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LuAtSign, LuBanknote, LuBell, LuCalendarClock, LuCheck, LuCheckCheck, LuDumbbell, LuHeart, LuLoaderCircle, LuMail, LuMessageSquare, LuPartyPopper, LuReply, LuTimer, LuTrash2, LuUserPlus, LuUtensils, LuX } from "react-icons/lu";
+import { LuAtSign, LuBanknote, LuBell, LuCalendarClock, LuCheck, LuCheckCheck, LuDumbbell, LuHeart, LuLoaderCircle, LuMail, LuMessageSquare, LuPartyPopper, LuReply, LuShare2, LuTimer, LuTrash2, LuUserPlus, LuUtensils, LuX } from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
@@ -46,6 +46,12 @@ const TYPE_ICON: Record<NotificationType, { icon: IconType; tone: string }> = {
   reaction: { icon: LuHeart, tone: "bg-bad-bg text-bad" },
   follow_requested: { icon: LuUserPlus, tone: "bg-primary-50 text-primary-ink" },
   mention_requested: { icon: LuAtSign, tone: "bg-primary-50 text-primary-ink" },
+  post_shared: { icon: LuShare2, tone: "bg-primary-50 text-primary-ink" },
+  story_shared: { icon: LuShare2, tone: "bg-primary-50 text-primary-ink" },
+  member_invitation: { icon: LuMail, tone: "bg-primary-50 text-primary-ink" },
+  new_enquiry: { icon: LuPartyPopper, tone: "bg-ok-bg text-ok" },
+  membership_expiring: { icon: LuTimer, tone: "bg-warn-bg text-warn" },
+  membership_expired: { icon: LuTimer, tone: "bg-bad-bg text-bad" },
   workout_assigned: { icon: LuDumbbell, tone: "bg-ok-bg text-ok" },
   diet_assigned: { icon: LuUtensils, tone: "bg-ok-bg text-ok" },
   comment: { icon: LuMessageSquare, tone: "bg-primary-50 text-primary-ink" },
@@ -235,7 +241,7 @@ function Row({ n, href, onOpen, onRemove, onAnswer, answering }: { n: Notificati
       </span>
       <span className="min-w-0 flex-1 text-left">
         <b className={`block text-[14px] ${n.read ? "font-medium" : "font-semibold"}`}>{n.title || "Notification"}</b>
-        {n.body && <span className="line-clamp-2 block break-words text-[13px] text-muted">{n.body}</span>}
+        {n.body && n.body !== n.title && <span className="line-clamp-2 block break-words text-[13px] text-muted">{n.body}</span>}
         {n.latestAt && <span className={`block text-xs ${n.read ? "text-muted" : "font-semibold text-primary-ink"}`}>{timeAgo(n.latestAt)}{settled && <span className="font-medium text-muted"> · {settled}</span>}</span>}
       </span>
       {!n.read && <span className="h-3 w-3 shrink-0 rounded-full bg-primary"><span className="sr-only">Unread</span></span>}
@@ -345,7 +351,7 @@ export default function Notifications() {
 
   const gymName = !personal ? gym?.overview.name : undefined;
   const hrefOf = (n: Notification) => api.notificationHref(n, {
-    userId,
+    userId, inGym: !personal,
     // Only a gym's own posts have a page of their own; a person's are on their profile.
     postHref: gymName ? (postId) => postPath(accountSlug(gymName), postId) : undefined,
   });

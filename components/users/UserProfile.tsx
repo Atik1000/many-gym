@@ -18,7 +18,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Composer, type PostDraft } from "@/components/studio/Feed";
 import { PostCard } from "@/components/studio/PostCard";
 import { MotionButton } from "@/components/ui/Motion";
-import { Avatar, EmptyState, Pill } from "@/components/ui/parts";
+import { Avatar, ConfirmModal, EmptyState, Pill } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { posts as postsApi } from "@/lib/api/adapters";
 import { ApiError, mediaUrl } from "@/lib/api/http";
@@ -57,6 +57,7 @@ export default function UserProfile() {
   const { id } = useParams<{ id: string }>();
   const { user, me, refresh } = useAuth();
   const toast = useToast();
+  const [deletingPost, setDeletingPost] = useState<Post | null>(null);
   const [about, setAbout] = useState<profile.About | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -330,7 +331,21 @@ export default function UserProfile() {
         {mine && !canPost && <p className={`${card} mt-4 p-4 text-muted`}>You&apos;re signed in as a gym right now. Switch to your own profile from the account menu to post here.</p>}
         {posts === null && <div className={`${card} mt-4 h-40 animate-pulse`} />}
         {posts?.length === 0 && <div className={`${card} mt-4 p-8 text-center text-muted`}>No posts to show.</div>}
-        {posts?.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => (list ?? []).map((x) => (x.id === next.id ? next : x)))} />)}
+        {posts?.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => (list ?? []).map((x) => (x.id === next.id ? next : x)))}
+          onDelete={mine && canPost ? () => setDeletingPost(post) : undefined} />)}
+        <ConfirmModal open={!!deletingPost} title="Delete post?" body="This post, its likes and comments will be removed." onClose={() => setDeletingPost(null)}
+          onConfirm={async () => {
+            const gone = deletingPost;
+            setDeletingPost(null);
+            if (!gone) return;
+            try {
+              await postsApi.remove(gone.id);
+              setPosts((list) => (list ?? []).filter((x) => x.id !== gone.id));
+              toast("Post deleted");
+            } catch (e) {
+              toast(e instanceof ApiError && e.status !== 0 ? e.message : "Couldn't delete that post.");
+            }
+          }} />
         {composing !== null && <Composer key={composing} editing={null} onClose={() => setComposing(null)} onSave={publish} />}
         {hasMore && <div className="mt-4 text-center"><MotionButton className={btnGhost} disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Loading…" : "Show more posts"}</MotionButton></div>}
       </section>

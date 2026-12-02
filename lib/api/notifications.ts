@@ -30,7 +30,8 @@ import { mediaUrl, request } from "./http";
 
 export const NOTIFICATION_TYPES = [
   "post_liked", "reaction", "comment", "comment_reply", "follow", "follow_requested", "mention_requested",
-  "workout_assigned", "diet_assigned", "member_request", "member_request_accepted", "member_request_rejected",
+  "post_shared", "story_shared", "workout_assigned", "diet_assigned", "member_invitation", "new_enquiry",
+  "membership_expiring", "membership_expired", "member_request", "member_request_accepted", "member_request_rejected",
   "gym_invite", "system",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -265,9 +266,27 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
  * notification's type and target instead. `postHref` builds the link to one of the viewer's own posts (the
  * gym's post page in gym context) and may return null when it can't.
  */
-export function notificationHref(n: Notification, ctx: { userId?: string; postHref?: (postId: string) => string | null }): string | null {
+export function notificationHref(n: Notification, ctx: { userId?: string; inGym?: boolean; postHref?: (postId: string) => string | null }): string | null {
   const gymId = n.gym?.id || n.data.gym_id || "";
+  const actorHref = n.actorGym ? `/gyms/${n.actorGym.id}` : n.data.actor_gym_id ? `/gyms/${n.data.actor_gym_id}`
+    : n.actor ? `/users/${n.actor.id}` : n.data.actor_id ? `/users/${n.data.actor_id}` : null;
   switch (n.type) {
+    case "post_shared":
+      // The target is the sharer's new post, which lives on their profile.
+      return actorHref;
+    case "story_shared": {
+      // The target is the sharer's new moment: open it in their Moments.
+      const gym = n.actorGym?.id || n.data.actor_gym_id, user = n.actor?.id || n.data.actor_id;
+      return n.targetId && (gym || user) ? `/moments/${gym ? `gyms/${gym}` : user}/${n.targetId}` : actorHref;
+    }
+    case "member_invitation":
+      return gymId ? `/gyms/${gymId}` : actorHref;
+    case "new_enquiry":
+      return "/enquiries";
+    case "membership_expiring":
+    case "membership_expired":
+      // The gym's owner sees its members; the member sees the gym.
+      return ctx.inGym ? "/members" : gymId ? `/gyms/${gymId}` : null;
     case "member_request":
       return "/members?view=requests";
     case "follow_requested":
@@ -282,7 +301,7 @@ export function notificationHref(n: Notification, ctx: { userId?: string; postHr
       return gymId ? `/gyms/${gymId}` : n.actorGym ? `/gyms/${n.actorGym.id}` : null;
     case "follow":
       // A push or socket alert carries no actor object, only `actor_id`.
-      return n.actorGym ? `/gyms/${n.actorGym.id}` : n.actor ? `/users/${n.actor.id}` : n.data.actor_id ? `/users/${n.data.actor_id}` : null;
+      return actorHref ?? (n.targetType === "user" && n.targetId ? `/users/${n.targetId}` : null);
     default:
   }
   // A reply to a moment lands in the chat with that person; otherwise show the moment's owner (me).
