@@ -134,7 +134,7 @@ export default function Connections() {
   const list = <T,>(data: Loaded<T>, shown: T[], render: (row: T) => React.ReactNode, empty: React.ReactNode, retry?: () => void) =>
     data === null ? <div className="mt-4 grid gap-2">{[0, 1, 2].map((i) => <div key={i} className="h-[64px] animate-pulse rounded-xl bg-background" />)}</div>
       : data.failed ? <p className="mt-4 text-muted">Couldn&apos;t load this list.{retry && <> <button className="font-semibold text-primary-ink" onClick={retry}>Try again</button></>}</p>
-        : data.rows.length === 0 ? <div className="py-8">{empty}</div>
+        : data.rows.length === 0 ? (empty ? <div className="py-8">{empty}</div> : null)
           : shown.length === 0 ? <p className="mt-4 text-muted">No one matches “{q.trim()}”.</p>
             : <ul className="mt-4 grid gap-2">{shown.map(render)}</ul>;
 
