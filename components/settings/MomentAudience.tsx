@@ -12,19 +12,19 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { LuCircleDashed, LuSave, LuSearch, LuUsers } from "react-icons/lu";
+import { LuCircleDashed, LuSave } from "react-icons/lu";
 import { useAuth } from "@/components/AuthProvider";
 import { MotionButton } from "@/components/ui/Motion";
-import { Avatar, Select } from "@/components/ui/parts";
+import FollowerPicker from "@/components/people/FollowerPicker";
+import { Select } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
-import { ApiError, mediaUrl } from "@/lib/api/http";
-import { followPeople, type FollowPerson } from "@/lib/api/social";
+import { ApiError } from "@/lib/api/http";
 import {
   AUDIENCE_MODES, collaborations, getMomentAudience, momentPath, picksFollowers, putMomentAudience,
   type Collaboration, type MomentAudience as Audience, type MomentAudienceMode,
 } from "@/lib/api/stories";
 import { timeAgo } from "@/lib/posts";
-import { btnPrimary, card, hint, input, label } from "@/lib/ui";
+import { btnPrimary, card, hint, label } from "@/lib/ui";
 
 const ABOUT: Record<MomentAudienceMode, string> = {
   everyone: "Anyone each moment's own privacy allows.",
@@ -38,13 +38,10 @@ export default function MomentAudience() {
   const { user, me } = useAuth();
   const gymId = me?.gymId ?? "";
   const ownerId = gymId || user?.id || "";
-  const ownerKind = gymId ? ("gym" as const) : ("user" as const);
 
   const [saved, setSaved] = useState<Audience | null>(null);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<Audience>({ mode: "everyone", followerIds: [] });
-  const [followers, setFollowers] = useState<FollowPerson[] | null>(null);
-  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [collabs, setCollabs] = useState<Collaboration[]>([]);
 
@@ -57,23 +54,11 @@ export default function MomentAudience() {
     return () => { live = false; };
   }, [ownerId]);
 
-  // The follower list is only needed for the two modes that pick from it.
   const picking = picksFollowers(draft.mode);
-  useEffect(() => {
-    if (!picking || !ownerId || followers) return;
-    let live = true;
-    followPeople({ id: ownerId, kind: ownerKind }, "followers")
-      .then((rows) => live && setFollowers(rows))
-      .catch(() => live && setFollowers([]));
-    return () => { live = false; };
-  }, [picking, ownerId, ownerKind, followers]);
-
   const picked = useMemo(() => new Set(draft.followerIds), [draft.followerIds]);
   const dirty = !!saved && (draft.mode !== saved.mode || (picking && [...picked].sort().join() !== [...saved.followerIds].sort().join()));
   // "Only these followers" with nobody picked would hide every moment from everyone.
   const empty = draft.mode === "only_followers" && picked.size === 0;
-
-  const toggle = (id: string) => setDraft((d) => ({ ...d, followerIds: picked.has(id) ? d.followerIds.filter((x) => x !== id) : [...d.followerIds, id] }));
 
   const save = async () => {
     setBusy(true);
@@ -90,7 +75,6 @@ export default function MomentAudience() {
     }
   };
 
-  const shown = (followers ?? []).filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase()));
   const whose = gymId ? `${me?.gymName || "the gym"}'s` : "my";
 
   return (
@@ -110,27 +94,8 @@ export default function MomentAudience() {
 
         {picking && (
           <div className="mt-4">
-            <p className="flex items-center gap-2 font-semibold"><LuUsers size={16} />{draft.mode === "except_followers" ? "Who won't see them" : "Who will see them"}<span className="font-normal text-muted">· {picked.size} selected</span></p>
-            {followers === null ? <div className="mt-2 h-24 animate-pulse rounded-xl bg-background" />
-              : followers.length === 0 ? <p className="mt-2 text-muted">You don&apos;t have any followers to choose from yet.</p>
-                : (<>
-                  <label className="relative mt-2 block">
-                    <LuSearch size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-                    <input type="search" aria-label="Search your followers" placeholder="Search your followers" className={`${input} pl-10`} value={q} onChange={(e) => setQ(e.target.value)} />
-                  </label>
-                  <ul className="mt-2 grid max-h-[280px] gap-1 overflow-y-auto">
-                    {shown.map((p) => (
-                      <li key={p.id}>
-                        <label className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-background">
-                          <input type="checkbox" className="h-4 w-4 accent-[var(--color-primary)]" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />
-                          <Avatar name={p.name} size={34} src={mediaUrl(p.avatarUrl) || undefined} />
-                          <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-                        </label>
-                      </li>
-                    ))}
-                    {shown.length === 0 && <li className="px-3 py-2 text-muted">No one matches “{q.trim()}”.</li>}
-                  </ul>
-                </>)}
+            <FollowerPicker title={draft.mode === "except_followers" ? "Who won't see them" : "Who will see them"}
+              value={draft.followerIds} onChange={(ids) => setDraft((d) => ({ ...d, followerIds: ids }))} />
           </div>
         )}
 

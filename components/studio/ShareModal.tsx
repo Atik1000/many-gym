@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { LuRepeat2, LuX } from "react-icons/lu";
+import FollowerPicker from "@/components/people/FollowerPicker";
 import Modal from "@/components/ui/Modal";
 import { MotionButton } from "@/components/ui/Motion";
 import { useToast } from "@/components/ui/Toast";
@@ -21,6 +22,8 @@ export default function ShareModal({ post, onClose, onShared }: { post: Post; on
   const asGym = !!currentGymId();
   const [text, setText] = useState("");
   const [privacy, setPrivacy] = useState<PostPrivacy>("public");
+  const [followerIds, setFollowerIds] = useState<string[]>([]);
+  const nobody = privacy === "only_followers" && followerIds.length === 0;
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Sharing a share points at the original, so the preview shows what people will actually see.
@@ -31,7 +34,7 @@ export default function ShareModal({ post, onClose, onShared }: { post: Post; on
     setBusy(true);
     setErrors({});
     try {
-      const repost = await repostToProfile(post.id, { privacy, text });
+      const repost = await repostToProfile(post.id, { privacy, text, followerIds });
       // The repost lands on this gym's own wall, so bring that list up to date.
       if (asGym) void refreshResource("posts");
       toast(asGym ? "Shared on your gym's page" : "Shared on your profile");
@@ -47,7 +50,7 @@ export default function ShareModal({ post, onClose, onShared }: { post: Post; on
   return (
     <Modal open title={asGym ? "Share on your gym's page" : "Share on your profile"} onClose={onClose}
       footer={<><MotionButton className={btnGhost} onClick={onClose} disabled={busy}><LuX size={17} />Cancel</MotionButton>
-        <MotionButton className={btnPrimary} onClick={share} disabled={busy}><LuRepeat2 size={17} />{busy ? "Sharing…" : "Share now"}</MotionButton></>}>
+        <MotionButton className={btnPrimary} onClick={share} disabled={busy || nobody}><LuRepeat2 size={17} />{busy ? "Sharing…" : "Share now"}</MotionButton></>}>
       <label htmlFor="share-text" className="sr-only">Say something about this</label>
       <textarea id="share-text" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Say something about this (optional)…"
         className="min-h-[84px] w-full resize-y rounded-[10px] border border-line px-3.5 py-3 outline-none focus:border-primary focus:ring-3 focus:ring-primary-50" />
@@ -66,6 +69,12 @@ export default function ShareModal({ post, onClose, onShared }: { post: Post; on
         </select>
         <p className={errors.privacy ? errorText : hint}>{errors.privacy ?? PRIVACY_HINT[privacy]}</p>
       </div>
+      {privacy === "only_followers" && (
+        <div>
+          <FollowerPicker compact title="Who will see it" value={followerIds} onChange={setFollowerIds} disabled={busy} />
+          {errors.follower_ids ? <p className={errorText}>{errors.follower_ids}</p> : nobody && <p className={hint}>Pick at least one follower.</p>}
+        </div>
+      )}
       {errors.form && <p role="alert" className={errorText}>{errors.form}</p>}
     </Modal>
   );

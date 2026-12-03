@@ -88,7 +88,7 @@ export function StoryEditModal({ story, onClose, onSaved }: { story: Story; onCl
         <div>
           <label htmlFor="se-privacy" className={label}>Who can see this?</label>
           <Select id="se-privacy" value={privacy} disabled={busy} onChange={(e) => setPrivacy(e.target.value as StoryPrivacy)}>
-            {privacyChoices(story.ownerType).map((p) => <option key={p} value={p}>{PRIVACY_LABEL[p]}</option>)}
+            {privacyChoices(story.ownerType).filter((p) => p !== "only_followers" || story.privacy === p).map((p) => <option key={p} value={p}>{PRIVACY_LABEL[p]}</option>)}
           </Select>
           {errors.privacy && <p className={errorText}>{errors.privacy}</p>}
         </div>

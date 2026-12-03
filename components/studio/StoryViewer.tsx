@@ -279,7 +279,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
                   {story.ownerType === "gym" && story.userName ? `${story.userName} · ` : ""}{timeAgo(story.publishedAt)}{story.expiresAt ? ` · ${timeLeft(story.expiresAt)}` : ""}
                 </small>
               </div>
-              <span className={chip}>{story.privacy === "public" ? <LuGlobe size={12} /> : story.privacy === "followers" ? <LuUsers size={12} /> : <LuLock size={12} />}{PRIVACY_LABEL[story.privacy]}</span>
+              <span className={chip}>{story.privacy === "public" ? <LuGlobe size={12} /> : story.privacy === "followers" || story.privacy === "only_followers" ? <LuUsers size={12} /> : <LuLock size={12} />}{PRIVACY_LABEL[story.privacy]}</span>
               <button type="button" aria-label="Close moments" onClick={onClose} className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><LuX size={18} /></button>
             </div>
             <div className="pointer-events-auto mt-2 flex justify-end gap-2">

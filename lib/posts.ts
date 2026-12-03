@@ -10,27 +10,29 @@ export type PostMedia = {
 export type PostComment = { id: string; author: string; text: string; createdAt: string };
 
 /**
- * Who can see a post, repost or story. A gym may use all four; a personal profile cannot use
- * `members_only` (the API rejects it with a 400).
+ * Who can see a post, repost or story. A personal profile cannot use `members_only` (the API rejects it with
+ * a 400). `only_followers` ("Only some people") goes with `follower_ids`, the followers who may see it.
  */
-export type PostPrivacy = "public" | "followers" | "members_only" | "private";
+export type PostPrivacy = "public" | "followers" | "only_followers" | "members_only" | "private";
 export const PRIVACY_LABEL: Record<PostPrivacy, string> = {
   public: "Public",
   followers: "Followers",
+  only_followers: "Only some people",
   members_only: "Gym members only",
   private: "Private",
 };
 export const PRIVACY_HINT: Record<PostPrivacy, string> = {
   public: "Anyone on manygym",
   followers: "People who follow this page",
+  only_followers: "Only the followers you pick",
   members_only: "This gym's members and staff",
   private: "Only you and this gym's staff",
 };
 /** The choices to offer, by who is posting. */
 export const privacyChoices = (asGym: boolean): PostPrivacy[] =>
-  asGym ? ["public", "followers", "members_only", "private"] : ["public", "followers", "private"];
+  asGym ? ["public", "followers", "only_followers", "members_only", "private"] : ["public", "followers", "only_followers", "private"];
 export const asPrivacy = (v: unknown): PostPrivacy =>
-  v === "followers" || v === "private" ? v : v === "members_only" || v === "gym_members_only" ? "members_only" : "public";
+  v === "followers" || v === "private" || v === "only_followers" ? v : v === "only_some_people" ? "only_followers" : v === "members_only" || v === "gym_members_only" ? "members_only" : "public";
 
 export type Post = {
   id: string;
@@ -44,6 +46,8 @@ export type Post = {
   media: PostMedia[]; // order matters — admins can re-arrange it
   /** Full visibility. `members` below is kept in step with it for older call sites. */
   privacy?: PostPrivacy;
+  /** The followers picked for `only_followers`. The server returns them to the owner only. */
+  followerIds?: string[];
   /** A share of another post. `source` is that post, or null once it is deleted or hidden from this viewer. */
   isRepost?: boolean;
   source?: Post | null;

@@ -1,5 +1,6 @@
 "use client";
 
+import FollowerPicker from "@/components/people/FollowerPicker";
 import { EmptyState } from "@/components/ui/parts";
 import { LuNewspaper } from "react-icons/lu";
 
@@ -30,7 +31,7 @@ type DraftMedia = PostMedia & { file?: File };
 // PostPages and older call sites import the card from here.
 export { PostCard };
 
-export type PostDraft = { text: string; media: PostMedia[]; members: boolean; privacy: PostPrivacy };
+export type PostDraft = { text: string; media: PostMedia[]; members: boolean; privacy: PostPrivacy; followerIds: string[] };
 
 /**
  * The post composer — used on a gym's wall and on a person's own home feed. Under a personal token the server
@@ -42,6 +43,9 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
   const [text, setText] = useState(editing?.text ?? "");
   const [media, setMedia] = useState<DraftMedia[]>(editing?.media ?? []);
   const [privacy, setPrivacy] = useState<PostPrivacy>(editing ? privacyOf(editing) : "public");
+  const [followerIds, setFollowerIds] = useState<string[]>(editing?.followerIds ?? []);
+  // "Only some people" with nobody picked would be a post no follower can see.
+  const nobody = privacy === "only_followers" && followerIds.length === 0;
   // A gym may limit a post to its members; a personal profile can't (the API rejects it).
   const asGym = !!currentGymId();
   const choices = privacyChoices(asGym);
@@ -61,7 +65,7 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
   };
   // A post may be text-only or media-only (like Facebook) — never empty.
   // …except a share, whose content is the original post: its commentary may be left blank.
-  const canPublish = (text.trim().length > 0 || media.length > 0 || !!editing?.isRepost) && !busy;
+  const canPublish = (text.trim().length > 0 || media.length > 0 || !!editing?.isRepost) && !busy && !nobody;
 
   const publish = async () => {
     setBusy(true); setErrors([]);
@@ -77,7 +81,7 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
           final.push({ id: m.id, kind: m.kind, url: m.url });
         }
       }
-      await onSave({ text: text.trim(), media: final, members: privacy === "members_only", privacy });
+      await onSave({ text: text.trim(), media: final, members: privacy === "members_only", privacy, followerIds: privacy === "only_followers" ? followerIds : [] });
       // Only now: if saving failed, the previews are still needed for another try.
       cleanup();
     } catch (e) { setErrors([e instanceof ApiError ? e.message : (e as Error).message || "Couldn't publish that post."]); setBusy(false); }
@@ -122,6 +126,12 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
         </select>
       </div>
       <p className={`${hint} -mt-2 text-right`}>{PRIVACY_HINT[privacy]}</p>
+      {privacy === "only_followers" && (
+        <div>
+          <FollowerPicker compact title="Who will see it" value={followerIds} onChange={setFollowerIds} disabled={busy} />
+          {nobody && <p className={hint}>Pick at least one follower.</p>}
+        </div>
+      )}
     </Modal>
   );
 }

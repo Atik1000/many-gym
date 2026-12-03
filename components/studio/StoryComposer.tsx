@@ -9,6 +9,7 @@
  *
  * Mounted only while open: the caller renders it conditionally, so state starts fresh each time.
  */
+import FollowerPicker from "@/components/people/FollowerPicker";
 import { useEffect, useRef, useState } from "react";
 import { LuImage, LuLoaderCircle, LuSend, LuX } from "react-icons/lu";
 import Modal from "@/components/ui/Modal";
@@ -39,6 +40,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
   const [duration, setDuration] = useState<number | undefined>(undefined);
   const [lifetime, setLifetime] = useState<StoryLifetime>(DEFAULT_LIFETIME);
   const [privacy, setPrivacy] = useState<StoryPrivacy>("public");
+  const [followerIds, setFollowerIds] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
   const [useColor, setUseColor] = useState(false);
   const [color, setColor] = useState("#111827");
@@ -54,7 +56,8 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
 
   const inherits = !!sourcePost?.previewUrl && !serverWantsFile; // the post's own media will be used
   const needsFile = !inherits;
-  const canSubmit = !busy && (inherits || !!picked) && caption.length <= CAPTION_MAX;
+  const nobody = privacy === "only_followers" && followerIds.length === 0;
+  const canSubmit = !busy && (inherits || !!picked) && caption.length <= CAPTION_MAX && !nobody;
 
   const clearFile = () => {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -82,6 +85,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
       durationSeconds: picked?.kind === "video" ? duration : undefined,
       lifetimeHours: lifetime,
       privacy,
+      followerIds,
       caption,
       backgroundColor: useColor ? color : undefined,
     };
@@ -98,7 +102,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
         if (FILE_KEYS.includes(k)) out.file = v;
         else if (k === "lifetime" || k === "lifetime_hours") out.lifetime = v;
         else if (k === "background_color") out.color = v;
-        else if (k === "privacy" || k === "caption") out[k] = v;
+        else if (k === "privacy" || k === "caption" || k === "follower_ids") out[k] = v;
         else out.form = v;
       }
       if (!Object.keys(out).length) out.form = api?.message ?? "Couldn't publish that moment.";
@@ -179,6 +183,12 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
           {errors.privacy && <p className={errorText}>{errors.privacy}</p>}
         </div>
       </div>
+      {privacy === "only_followers" && (
+        <div>
+          <FollowerPicker compact title="Who will see it" value={followerIds} onChange={setFollowerIds} disabled={busy} />
+          {errors.follower_ids ? <p className={errorText}>{errors.follower_ids}</p> : nobody && <p className={hint}>Pick at least one follower.</p>}
+        </div>
+      )}
 
       <div>
         <label htmlFor="story-caption" className={label}>Caption <span className="font-normal text-muted">(optional)</span></label>

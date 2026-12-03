@@ -690,6 +690,12 @@ authenticated routes are still unconfirmed.
   *Client:* the socket reconnects at once and fires `SOCKET_RESYNC_EVENT`; the bell re-reads its count on that,
   every 10 s while the tab is in front, and on an alert when one does arrive.
 
+- **"Only some people" works on posts, not yet on moments.** Checked on 2026-12-03 against the selected-audience
+  spec: `POST /posts/` and `POST /posts/{id}/repost/` (`target: "profile"`) accept `privacy: "only_followers"`
+  with `follower_ids`, and a logged-out reader no longer sees the post. `POST /moments/` answers 400 "Invalid
+  privacy 'only_followers' for public user story". *Client:* the choice is offered on posts and shares;
+  `MOMENT_PICKED_FOLLOWERS` in `lib/api/stories.ts` turns it on for moments.
+
 Smaller things in the published schema: `POST …/{id}/read/`, `POST …/{id}/mark-read/` and
 `POST /notifications/devices/unregister/` declare a `200` with no body schema (the `PATCH` twins are typed),
 and `DELETE /notifications/devices/unregister/` is documented as `204` where the integration spec shows a

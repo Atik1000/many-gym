@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api/http";
 import { PRIVACY_LABEL, privacyOf, timeAgo, type Post, type PostPrivacy } from "@/lib/posts";
 import { btnGhost } from "@/lib/ui";
 
-const PRIVACY_ICON: Record<PostPrivacy, IconType> = { public: LuGlobe, followers: LuUsers, members_only: LuLock, private: LuEyeOff };
+const PRIVACY_ICON: Record<PostPrivacy, IconType> = { public: LuGlobe, followers: LuUsers, only_followers: LuUsers, members_only: LuLock, private: LuEyeOff };
 
 export default function RepostsModal({ postId, onClose }: { postId: string; onClose: () => void }) {
   const [rows, setRows] = useState<Post[]>([]);

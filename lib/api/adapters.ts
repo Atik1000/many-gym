@@ -553,6 +553,7 @@ export const postFromApi = (p: T.GymPostDetail | T.GymPostList): Post => {
     ownerType: x.owner_type === "user" ? "user" : x.owner_type === "gym" || d.gym_id ? "gym" : undefined,
     gym: d.gym_id ? { id: str(d.gym_id), name: str(x.gym_name), avatarUrl: mediaUrl(x.gym_avatar_url as string | null | undefined) } : undefined,
     privacy: asPrivacy(d.privacy),
+    followerIds: Array.isArray(x.follower_ids) ? (x.follower_ids as unknown[]).map(String) : undefined,
     isRepost,
     source: isRepost ? source : undefined,
     // A share whose original was deleted, made private or blocked stays visible, just without the original.
@@ -585,9 +586,13 @@ export const postFromApi = (p: T.GymPostDetail | T.GymPostList): Post => {
   };
 };
 
+/** `follower_ids` for "Only some people"; nothing for every other audience. */
+const audienceOf = (p: Post): { follower_ids?: string[] } => (privacyOf(p) === "only_followers" ? { follower_ids: p.followerIds ?? [] } : {});
+
 export const postToApi = (p: Post): T.GymPostCreateRequest => ({
   content_text: p.text || undefined,
   privacy: privacyOf(p) as T.GymPostCreateRequest["privacy"],
+  ...audienceOf(p),
   media_items: p.media.length
     ? p.media
         .filter((m) => !m.url.startsWith("data:") && !m.url.startsWith("blob:"))
@@ -603,10 +608,11 @@ export const postToApi = (p: Post): T.GymPostCreateRequest => ({
  * server stores and converts them to WebP. Verified against the live API — `files` and `media_files` both
  * attach; a singular `file` returns 201 and is **silently ignored**, leaving a post with no media.
  */
-async function createPostWithFiles(text: string, privacy: string, files: File[]): Promise<T.GymPostDetail> {
+async function createPostWithFiles(text: string, privacy: string, files: File[], followerIds: string[] = []): Promise<T.GymPostDetail> {
   const form = new FormData();
   if (text) form.append("content_text", text);
   form.append("privacy", privacy);
+  for (const id of followerIds) form.append("follower_ids", id);
   for (const f of files) form.append("files", f);
   const g = gym();
   return request<T.GymPostDetail>("POST", `/api/v1/posts/${g ? `?gym_id=${encodeURIComponent(g)}` : ""}`, { form });
@@ -620,11 +626,11 @@ export const posts = {
   },
   create: async (p: Post): Promise<Post> => {
     const files = p.media.map((m) => m.file).filter((f): f is File => !!f);
-    if (files.length) return postFromApi(await createPostWithFiles(p.text, privacyOf(p), files));
+    if (files.length) return postFromApi(await createPostWithFiles(p.text, privacyOf(p), files, audienceOf(p).follower_ids));
     return postFromApi(await api.postsCreate(postToApi(p), G()));
   },
   update: async (p: Post): Promise<Post> =>
-    postFromApi(await api.postsPartialUpdate(p.id, { content_text: p.text, privacy: privacyOf(p) as T.PatchedGymPostUpdateRequest["privacy"] }, G())),
+    postFromApi(await api.postsPartialUpdate(p.id, { content_text: p.text, privacy: privacyOf(p) as T.PatchedGymPostUpdateRequest["privacy"], ...audienceOf(p) }, G())),
   remove: (id: string) => api.postsDestroy(id, G()),
 };
 

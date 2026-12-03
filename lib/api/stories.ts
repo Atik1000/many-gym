@@ -20,7 +20,7 @@ import { firstAvailable } from "./fallback";
 import { ApiError, mediaUrl, request, type RequestOptions } from "./http";
 
 export type StoryOwnerType = "user" | "gym";
-export type StoryPrivacy = "public" | "followers" | "members_only" | "private";
+export type StoryPrivacy = "public" | "followers" | "only_followers" | "members_only" | "private";
 export type StoryLifetime = 6 | 12 | 18 | 24 | 48;
 export type StoryFeedType = "all" | "followed" | "connected" | "public";
 
@@ -30,13 +30,23 @@ export const DEFAULT_LIFETIME: StoryLifetime = 18;
 export const PRIVACY_LABEL: Record<StoryPrivacy, string> = {
   public: "Public",
   followers: "Followers",
+  only_followers: "Only some people",
   members_only: "Gym members only",
   private: "Only me",
 };
 
+/**
+ * "Only some people" on a single moment. Checked on 2026-12-03: `POST /moments/` still answers 400
+ * "Invalid privacy 'only_followers'" (posts accept it), so the choice is not offered yet. Everything else is
+ * wired — the picker, `follower_ids` on create and on a post shared to a moment — and this turns it on.
+ */
+export const MOMENT_PICKED_FOLLOWERS = false;
+
 /** `members_only` is a gym-only audience; the API rejects it on a user story. */
-export const privacyChoices = (owner: StoryOwnerType): StoryPrivacy[] =>
-  owner === "gym" ? ["public", "followers", "members_only", "private"] : ["public", "followers", "private"];
+export const privacyChoices = (owner: StoryOwnerType): StoryPrivacy[] => {
+  const all: StoryPrivacy[] = owner === "gym" ? ["public", "followers", "only_followers", "members_only", "private"] : ["public", "followers", "only_followers", "private"];
+  return MOMENT_PICKED_FOLLOWERS ? all : all.filter((p) => p !== "only_followers");
+};
 
 export type StorySourcePost = {
   id: string;
@@ -126,7 +136,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : Array.isArray(obj(v).results) ? (obj(v).results as unknown[]) : []);
 
-const PRIVACIES: StoryPrivacy[] = ["public", "followers", "members_only", "private"];
+const PRIVACIES: StoryPrivacy[] = ["public", "followers", "only_followers", "members_only", "private"];
 
 export function storyFromApi(raw: unknown): Story {
   const o = obj(raw);
@@ -361,9 +371,14 @@ export type StoryDraft = {
   durationSeconds?: number;
   lifetimeHours?: StoryLifetime;
   privacy?: StoryPrivacy;
+  /** The followers who may see it — only sent with `only_followers`. */
+  followerIds?: string[];
   caption?: string;
   backgroundColor?: string;
 };
+
+/** `follower_ids` for "Only some people"; undefined (not sent) for every other audience. */
+const pickedFollowers = (d: Pick<StoryDraft, "privacy" | "followerIds">) => (d.privacy === "only_followers" ? d.followerIds ?? [] : undefined);
 
 /**
  * `POST /stories/` — multipart when there is a file, JSON otherwise.
@@ -380,15 +395,17 @@ export async function createStory(d: StoryDraft): Promise<Story> {
     duration_seconds: d.durationSeconds !== undefined && Number.isFinite(d.durationSeconds) ? Math.max(0, Math.round(d.durationSeconds * 10) / 10) : undefined,
   };
 
+  const chosen = pickedFollowers(d);
   if (d.file) {
     const form = new FormData();
     form.append("file", d.file);
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) form.append(k, String(v));
+    for (const id of chosen ?? []) form.append("follower_ids", id);
     return storyFromApi(await at<unknown>("POST", "", { form }));
   }
   return storyFromApi(
     await at<unknown>("POST", "", {
-      body: { ...fields, media_url: d.mediaUrl || undefined, thumbnail_url: d.thumbnailUrl || undefined },
+      body: { ...fields, follower_ids: chosen, media_url: d.mediaUrl || undefined, thumbnail_url: d.thumbnailUrl || undefined },
     }),
   );
 }
@@ -413,10 +430,12 @@ export async function sharePostToStory(postId: string, d: Omit<StoryDraft, "sour
   const path = `/api/v1/posts/${encodeURIComponent(postId)}/repost/`;
   const send = (target: string) => {
     const f = { ...fields, target };
-    if (!d.file) return request<unknown>("POST", path, { body: f });
+    const chosen = pickedFollowers(d);
+    if (!d.file) return request<unknown>("POST", path, { body: { ...f, follower_ids: chosen } });
     const form = new FormData();
     form.append("file", d.file);
     for (const [k, v] of Object.entries(f)) if (v !== undefined) form.append(k, String(v));
+    for (const id of chosen ?? []) form.append("follower_ids", id);
     return request<unknown>("POST", path, { form });
   };
   try {

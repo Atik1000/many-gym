@@ -23,7 +23,7 @@ import RepostsModal from "./RepostsModal";
 import ShareModal from "./ShareModal";
 import StoryComposer from "./StoryComposer";
 
-const PRIVACY_ICON: Record<PostPrivacy, IconType> = { public: LuGlobe, followers: LuUsers, members_only: LuLock, private: LuEyeOff };
+const PRIVACY_ICON: Record<PostPrivacy, IconType> = { public: LuGlobe, followers: LuUsers, only_followers: LuUsers, members_only: LuLock, private: LuEyeOff };
 
 export function Logo({ size = 44 }: { size?: number }) {
   const [gym] = useGym();

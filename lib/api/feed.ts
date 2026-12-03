@@ -71,9 +71,12 @@ export async function repostsOf(postId: string, page = 1, pageSize = 10): Promis
  * "Share on my profile": a repost on the actor's own page — the gym's while the token is in gym context,
  * the person's otherwise. `text` is optional commentary shown above the original.
  */
-export async function repostToProfile(postId: string, opts: { privacy: PostPrivacy; text?: string }): Promise<Post> {
+export async function repostToProfile(postId: string, opts: { privacy: PostPrivacy; text?: string; followerIds?: string[] }): Promise<Post> {
   const raw = await request<T.GymPostDetail>("POST", `/api/v1/posts/${encodeURIComponent(postId)}/repost/`, {
-    body: { target: "profile", privacy: opts.privacy, content_text: opts.text?.trim() || undefined },
+    body: {
+      target: "profile", privacy: opts.privacy, content_text: opts.text?.trim() || undefined,
+      follower_ids: opts.privacy === "only_followers" ? opts.followerIds ?? [] : undefined,
+    },
   });
   return postFromApi(raw);
 }
