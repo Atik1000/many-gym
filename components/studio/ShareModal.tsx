@@ -64,7 +64,7 @@ export default function ShareModal({ post, onClose, onShared }: { post: Post; on
         <select id="share-privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value as PostPrivacy)} className="w-full rounded-[10px] border border-line bg-surface px-3 py-2">
           {privacyChoices(asGym).map((p) => <option key={p} value={p}>{PRIVACY_LABEL[p]}</option>)}
         </select>
-        <p className={errors.privacy ? errorText : hint}>{errors.privacy ?? `${PRIVACY_HINT[privacy]}. The original keeps its own audience — people who can't see it will see your share without it.`}</p>
+        <p className={errors.privacy ? errorText : hint}>{errors.privacy ?? PRIVACY_HINT[privacy]}</p>
       </div>
       {errors.form && <p role="alert" className={errorText}>{errors.form}</p>}
     </Modal>
