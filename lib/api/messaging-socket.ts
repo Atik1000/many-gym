@@ -20,7 +20,7 @@
  * than hammer a door that won't open.
  */
 
-import { API_BASE, currentGymId, getTokens } from "./http";
+import { API_BASE, currentGymId, freshAccessToken, getTokens } from "./http";
 import { NOTIFICATION_EVENT } from "./notifications";
 
 export type SocketStatus = "connecting" | "open" | "closed" | "auth-error";
@@ -82,6 +82,10 @@ const MAX_BACKOFF = 30_000;
 const BASE_BACKOFF = 1_000;
 const HEARTBEAT_MS = 25_000;
 const PRE_ESTABLISH_FAIL_LIMIT = 4;
+const AUTH_RETRY_MS = 60_000;
+
+/** Fired on `window` when the connection comes back after a drop: anything sent meanwhile was missed. */
+export const SOCKET_RESYNC_EVENT = "manygym:socket-resync";
 
 /** Turns the REST base (http/https) into its ws/wss equivalent. */
 export function wsBase(): string {
@@ -96,6 +100,9 @@ export class MessagingSocket {
   private establishedOnce = false;
   private preEstablishFails = 0;
   private attempts = 0;
+  /** Bumped by every connect and close, so a token that arrives late opens nothing. */
+  private turn = 0;
+  private dropped = false;
   private activeConversation: string | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -130,15 +137,26 @@ export class MessagingSocket {
 
   connect() {
     if (typeof window === "undefined") return;
-    const token = getTokens()?.access;
-    if (!token) {
+    if (!getTokens()?.access) {
       this.setStatus("auth-error");
       return;
     }
     this.closedByUser = false;
     this.clearReconnect();
     this.setStatus("connecting");
+    const turn = ++this.turn;
+    // An expired token is refused at the handshake, so renew it before knocking.
+    void freshAccessToken().catch(() => null).then((token) => {
+      if (turn !== this.turn || this.closedByUser) return;
+      if (!token) {
+        this.setStatus("auth-error");
+        return;
+      }
+      this.open(token);
+    });
+  }
 
+  private open(token: string) {
     const gym = this.gymId();
     const params = new URLSearchParams({ token });
     if (gym) params.set("gym_id", gym);
@@ -170,6 +188,10 @@ export class MessagingSocket {
         this.preEstablishFails = 0;
         this.setStatus("open");
         this.startHeartbeat();
+        if (this.dropped) {
+          this.dropped = false;
+          window.dispatchEvent(new Event(SOCKET_RESYNC_EVENT));
+        }
         // Re-join the room we were looking at before a reconnect.
         if (this.activeConversation) this.raw({ action: "join_conversation", conversation_id: this.activeConversation });
       }
@@ -192,11 +214,15 @@ export class MessagingSocket {
         this.setStatus("closed");
         return;
       }
+      this.dropped = true;
       // Closed before the server ever confirmed us: most likely an auth/handshake refusal (seen as 1006).
       if (!this.establishedOnce) {
         this.preEstablishFails += 1;
         if (this.preEstablishFails >= PRE_ESTABLISH_FAIL_LIMIT) {
           this.setStatus("auth-error");
+          // Not for good: a server that was restarting, or a session renewed since, lets the next try in.
+          this.clearReconnect();
+          this.reconnectTimer = setTimeout(() => this.retry(), AUTH_RETRY_MS);
           return;
         }
       }
@@ -269,6 +295,7 @@ export class MessagingSocket {
   }
 
   close() {
+    this.turn += 1;
     this.closedByUser = true;
     this.clearReconnect();
     this.stopHeartbeat();

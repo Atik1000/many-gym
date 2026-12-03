@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useGym, useResource } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
 import * as api from "@/lib/api/notifications";
+import { SOCKET_RESYNC_EVENT } from "@/lib/api/messaging-socket";
 import type { Notification, NotificationType } from "@/lib/api/notifications";
 import { accountSlug, postPath, timeAgo } from "@/lib/posts";
 import { PUSH_EVENT, enablePush, listenForPush, pushState, resumePush } from "@/lib/push";
@@ -64,7 +65,9 @@ const TYPE_ICON: Record<NotificationType, { icon: IconType; tone: string }> = {
   system: { icon: LuBell, tone: "bg-background text-muted" },
 };
 
-const COUNT_POLL_MS = 60_000;
+/** How often the badge asks while the tab is in front. The socket's alert is quicker when it gets through. */
+const COUNT_POLL_MS = 10_000;
+const RESYNC_GAP_MS = 4_000;
 const problem = (e: unknown, fallback: string) => (e instanceof ApiError && e.status !== 0 ? e.message : fallback);
 
 /**
@@ -72,7 +75,7 @@ const problem = (e: unknown, fallback: string) => (e instanceof ApiError && e.st
  * timer, on returning to the tab, and the moment the socket announces a new one); the list itself is only
  * fetched while the panel is open.
  */
-function useServerNotifications(userId: string | undefined, open: boolean, filter: Filter) {
+function useServerNotifications(userId: string | undefined, contextKey: string, open: boolean, filter: Filter) {
   const toast = useToast();
   const [rows, setRows] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -88,9 +91,17 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
   const live = useRef({ open, filter });
   useEffect(() => { live.current = { open, filter }; }, [open, filter]);
 
+  // What the badge last heard from the server, so a rise can be told from the first reading.
+  const heard = useRef<{ key: string; count: number; at: number } | null>(null);
+  const announce = useRef<() => void>(() => undefined);
   const refreshCount = useCallback(() => {
-    api.unreadNotificationCount().then(setUnread).catch(() => undefined); // the badge just keeps its last value
-  }, []);
+    api.unreadNotificationCount().then((n) => {
+      const before = heard.current;
+      heard.current = { key: contextKey, count: n, at: Date.now() };
+      setUnread(n);
+      if (before && before.key === contextKey && n > before.count) announce.current();
+    }).catch(() => undefined); // the badge just keeps its last value
+  }, [contextKey]);
 
   const load = useCallback(async (next: number, which: Filter) => {
     const mine = ++run.current;
@@ -129,17 +140,31 @@ function useServerNotifications(userId: string | undefined, open: boolean, filte
         if (live.current.open) void load(1, live.current.filter);
       }, 400);
     };
+    // The connection came back after a drop: whatever was announced meanwhile never arrived.
+    const onResync = () => { if (visible() && Date.now() - (heard.current?.at ?? 0) > RESYNC_GAP_MS) refreshCount(); };
     void Promise.resolve().then(refreshCount);
     const timer = setInterval(onReturn, COUNT_POLL_MS);
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener(api.NOTIFICATION_EVENT, onAlert);
+    window.addEventListener(SOCKET_RESYNC_EVENT, onResync);
     return () => {
       if (debounce) clearTimeout(debounce);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener(api.NOTIFICATION_EVENT, onAlert);
+      window.removeEventListener(SOCKET_RESYNC_EVENT, onResync);
     };
   }, [userId, refreshCount, load]);
+
+  // Something new arrived while the page was open: show it in the list if that is open, say so if not.
+  useEffect(() => {
+    announce.current = () => {
+      if (live.current.open) { void load(1, live.current.filter); return; }
+      api.listNotifications({ unread: true, pageSize: 1 })
+        .then(({ rows: [n] }) => { if (n) toast(n.body && n.body !== n.title ? n.body : n.title || "New notification"); })
+        .catch(() => undefined);
+    };
+  }, [load, toast]);
 
   useEffect(() => {
     if (!userId || !open) return;
@@ -342,7 +367,7 @@ export default function Notifications() {
     try { localStorage.setItem(READ_KEY, JSON.stringify(next)); window.dispatchEvent(new Event(READ_EVENT)); } catch { /* storage unavailable */ }
   };
   const isUnread = (a: Alert) => !read.includes(idOf(a));
-  const server = useServerNotifications(userId, open, filter);
+  const server = useServerNotifications(userId, `${userId ?? ""}:${personal ? "me" : gym?.id ?? "gym"}`, open, filter);
   // A request the feed already lists row by row doesn't also need its summary line.
   const listed = (type: Notification["type"]) => server.rows.some((n) => n.type === type && n.requestStatus === "pending");
   const visibleAlerts = alerts.filter((a) => !(a.key === "follow" && listed("follow_requested")) && !(a.key === "join" && listed("member_request")));

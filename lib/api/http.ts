@@ -239,6 +239,29 @@ function refreshTokens(staleAccess: string): Promise<RefreshOutcome> {
   return shared;
 }
 
+/** When the access token stops being accepted (its JWT `exp`), or 0 when that can't be read. */
+function accessExpiry(access: string): number {
+  try {
+    const payload = JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    return typeof payload.exp === "number" ? payload.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The session's access token, renewed first if it has run out. A WebSocket can't answer a 401 the way a
+ * request does — the handshake is simply refused — so whatever opens one asks for its token here.
+ */
+export async function freshAccessToken(): Promise<string | null> {
+  const access = getTokens()?.access;
+  if (!access) return null;
+  const exp = accessExpiry(access);
+  if (exp && exp - Date.now() > 20_000) return access;
+  await refreshTokens(access);
+  return getTokens()?.access ?? null;
+}
+
 // ---------------------------------------------------------------- request
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {

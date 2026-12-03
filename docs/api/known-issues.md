@@ -684,6 +684,12 @@ authenticated routes are still unconfirmed.
 - **The socket event is not in the messaging spec.** Still open. `notification.alert` arrives on `/ws/chat/`
   alongside the chat events, with no `actor`, `actor_gym` or `gym`.
 
+- **The socket is dropped about five seconds after it opens.** Seen on 2026-12-03 for two accounts, with and
+  without `device_id`, with and without pings: `connection_established` arrives, then an unclean `1006` close
+  4.8–4.9 s later, every time. A follow made while a socket was open produced no `notification.alert` on it.
+  *Client:* the socket reconnects at once and fires `SOCKET_RESYNC_EVENT`; the bell re-reads its count on that,
+  every 10 s while the tab is in front, and on an alert when one does arrive.
+
 Smaller things in the published schema: `POST …/{id}/read/`, `POST …/{id}/mark-read/` and
 `POST /notifications/devices/unregister/` declare a `200` with no body schema (the `PATCH` twins are typed),
 and `DELETE /notifications/devices/unregister/` is documented as `204` where the integration spec shows a
