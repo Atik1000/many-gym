@@ -59,7 +59,10 @@ export type Me = {
   scopes: string[];
   isOwner: boolean;
   roleName: string;
-  accessibleGyms: { id: string; name: string; role: string; isOwner: boolean }[];
+  /** `user.username`, when the person has one. */
+  username?: string;
+  /** `avatarUrl` is the gym's profile picture; `joinedAt` (YYYY-MM-DD) is when the person joined it. */
+  accessibleGyms: { id: string; name: string; role: string; isOwner: boolean; avatarUrl?: string; joinedAt?: string }[];
 };
 
 export const cachedMe = (): Me | null => read<Me | null>(ME_KEY, null);
@@ -82,18 +85,25 @@ export async function loadMe(): Promise<Me | null> {
     return null;
   }
   const user = profile.user ?? ({} as T.User);
-  const gyms = (profile.accessible_gyms ?? []).map((g) => ({
-    id: String(g.gym_id ?? ""),
-    name: String(g.name ?? ""),
-    role: String(g.role ?? ""),
-    isOwner: !!g.is_owner,
-  }));
+  // `profile_picture_url`, `joined_at` and `username` are newer than the committed schema.
+  const gyms = (profile.accessible_gyms ?? []).map((g) => {
+    const x = g as unknown as { profile_picture_url?: string | null; joined_at?: string | null };
+    return {
+      id: String(g.gym_id ?? ""),
+      name: String(g.name ?? ""),
+      role: String(g.role ?? ""),
+      isOwner: !!g.is_owner,
+      avatarUrl: x.profile_picture_url || undefined,
+      joinedAt: x.joined_at || undefined,
+    };
+  });
   const active = gyms.find((g) => g.id === tokens.gym_id);
   const me: Me = {
     userId: String(user.id ?? ""),
     email: String(user.email ?? ""),
     name: `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() || String(user.email ?? ""),
     avatarUrl: user.profile?.avatar_url || null,
+    username: (user as unknown as { username?: string | null }).username || undefined,
     gymId: tokens.gym_id,
     gymName: tokens.gym_name ?? active?.name ?? null,
     scopes: tokens.scopes ?? [],

@@ -10,13 +10,16 @@
  *   POST   /messaging/conversations/{id}/block-messages/       — stop receiving this person's messages
  *   DELETE /messaging/conversations/{id}/block-messages/       — start again
  *   GET    /messaging/unread-count/                            — inbox conversations with something new
+ *   DELETE /messaging/conversations/{id}/                      — delete for me only (204)
+ *   POST   /messaging/attachments/                             — upload a client-encrypted file
+ *   GET    /messaging/attachments/{id}/                        — its encrypted bytes
  *
  * Archived, spam and requests still receive messages, they just never notify. A first message from someone
  * who neither follows nor is followed by the person lands in requests. "Block messages" is not a block: the
  * other side can still write and still see the profile; their messages simply never arrive.
  */
 import { firstAvailable } from "./fallback";
-import { request } from "./http";
+import { ApiError, buildUrl, freshAccessToken, request } from "./http";
 
 export type Container = "inbox" | "requests" | "archived" | "spam";
 export const CONTAINERS: { id: Container; label: string }[] = [
@@ -41,6 +44,48 @@ export const moveConversation = (id: string, container: Exclude<Container, "requ
     { path: "PATCH /messaging/conversations/{id}/container/", call: () => request<{ container: Container }>("PATCH", `/api/v1/messaging/conversations/${encodeURIComponent(id)}/container/`, opts) },
   ]);
 };
+
+/**
+ * Deletes a conversation for the viewer. No backend route is documented for this: the server only answers GET
+ * at this path. A missing route (405/501, or a 404 the router produced rather than the API) is reported as
+ * such instead of being taken for success.
+ */
+/**
+ * Deletes the conversation for this account only: it leaves every container, its unread count drops to 0 and
+ * its history is gone for us. The other side keeps theirs; a new message from them starts a fresh conversation.
+ */
+export const deleteConversation = (id: string, gymId?: string | null) =>
+  request<unknown>("DELETE", `/api/v1/messaging/conversations/${encodeURIComponent(id)}/`, { query: { gym_id: gymId ?? undefined } });
+
+/**
+ * Uploads a file the browser has already encrypted. The server never sees the plaintext or its type; the
+ * optional `attachment_type` only picks the size limit (video 100 MB, anything else 25 MB).
+ */
+export function uploadAttachment(conversationId: string, sealed: Blob, video: boolean, gymId?: string | null) {
+  const form = new FormData();
+  form.append("file", sealed, "attachment.bin");
+  form.append("conversation_id", conversationId);
+  form.append("attachment_type", video ? "video" : "file");
+  return request<{ attachment_id: string; size: number }>("POST", "/api/v1/messaging/attachments/", { form, query: { gym_id: gymId ?? undefined } });
+}
+
+/** An uploaded attachment's encrypted bytes (`application/octet-stream`). */
+export async function fetchAttachment(id: string, gymId?: string | null): Promise<ArrayBuffer> {
+  const token = await freshAccessToken();
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(`/api/v1/messaging/attachments/${encodeURIComponent(id)}/`, { gym_id: gymId ?? undefined }), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Couldn't reach the server. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, res.status === 404 ? "RESOURCE_NOT_FOUND" : "HTTP_ERROR",
+      res.status === 404 ? "That file is no longer available." : res.status === 403 ? "You can't open that file." : "Couldn't load that file.");
+  }
+  return res.arrayBuffer();
+}
 
 export const acceptRequest = (id: string) =>
   request<{ container: Container }>("POST", `/api/v1/messaging/conversations/${encodeURIComponent(id)}/accept-request/`, { body: {} });

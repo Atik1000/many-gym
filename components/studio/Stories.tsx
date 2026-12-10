@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * The Moments tray at the top of the Studio feed — `GET /moments/tray/`.
+ * The Moments tray at the top of the feed — `GET /moments/tray/`.
  *
- * One ring per owner (a gym or a person), in the order the server returns them. The server pins the signed-in
+ * One tile per owner, previewing the moment that plays first (a gym or a person), in the order the server returns them. The server pins the signed-in
  * owner's own active moments first (`is_self`), so there is no separate "My Moments" list: your ring is the
- * first one, with a + to add another. Opening a ring plays that owner's moments and carries on into the next
+ * first one after the green "Add moment" tile. Opening a ring plays that owner's moments and carries on into the next
  * owner's. Editing, viewers, replies and deleting all live in the viewer on your own ring.
  *
  * Who may add a moment: the API gates gym moments on `stories:manage` / `posts:manage`, neither of which is in
@@ -18,9 +18,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
 import { onMuteChange } from "@/lib/api/mute";
 import { MOMENTS_EVENT, storyTray, type Story, type StoryBucket } from "@/lib/api/stories";
-import { card } from "@/lib/ui";
 import StoryComposer from "./StoryComposer";
-import StoryViewer from "./StoryViewer";
+import StoryViewer, { bucketCover } from "./StoryViewer";
 
 /** Applies a change to every moment in the tray; returning null drops it, and an emptied owner goes too. */
 const mapStories = (list: StoryBucket[] | null, fn: (s: Story) => Story | null): StoryBucket[] =>
@@ -80,56 +79,51 @@ export default function Stories() {
 
   if (buckets === null) {
     return (
-      <div className={`${card} flex gap-4 overflow-hidden p-4`} aria-label="Loading moments">
-        {[0, 1, 2, 3].map((n) => <span key={n} className="h-[64px] w-[64px] shrink-0 animate-pulse rounded-full bg-background" />)}
+      <div className="flex gap-1.5 overflow-hidden" aria-label="Loading moments">
+        {[0, 1, 2, 3, 4].map((n) => <span key={n} className={`${n ? "w-[180px]" : "w-[120px]"} h-[120px] shrink-0 animate-pulse rounded-xl bg-surface`} />)}
       </div>
     );
   }
   if (!canPost && buckets.length === 0 && !failed) return null;
 
-  const tile = "flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-4 focus-visible:ring-primary/25";
   const ownIndex = buckets.findIndex((b) => b.isSelf);
-  // Sits on the lower-right of the 64px ring (the tile is 76px wide with 4px padding).
-  const plus = "absolute left-[50px] top-[46px] grid h-6 w-6 place-items-center rounded-full border-2 border-surface bg-primary text-on-primary shadow";
+  const tile = "relative h-[120px] shrink-0 overflow-hidden rounded-xl text-left outline-none focus-visible:ring-4 focus-visible:ring-primary/30";
 
   return (
-    <section className={`${card} p-4`} aria-label="Moments">
-      <h3 className="mb-2 text-base font-bold">Moments</h3>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {/* No moment of your own yet: an "Add moment" tile in its place. */}
-        {canPost && ownIndex < 0 && (
-          <button type="button" className={tile} onClick={() => setComposing(true)}>
-            <span className="relative grid h-[64px] w-[64px] place-items-center rounded-full border-2 border-dashed border-primary/50 bg-primary-50 text-primary-ink"><LuPlus size={24} /></span>
-            <span className="w-full truncate text-xs font-semibold">Add</span>
+    <section aria-label="Moments" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      {/* A big green "Add moment" tile always leads the row; your own moments follow it like anyone else's. */}
+      {canPost && (
+        <button type="button" onClick={() => setComposing(true)} className={`${tile} flex w-[120px] flex-col items-center justify-center gap-1.5 bg-primary text-on-primary hover:bg-primary-600`}>
+          <LuPlus size={30} strokeWidth={2} />
+          <span className="text-[13px] font-semibold">Add moment</span>
+        </button>
+      )}
+      {buckets.map((b, n) => {
+        const own = n === ownIndex;
+        const fresh = b.hasUnviewed && !own;
+        const { story: cover, still } = bucketCover(b);
+        return (
+          <button key={`${b.ownerType}-${b.ownerId}`} type="button" onClick={() => setPlaying(n)}
+            aria-label={`${own ? "Your moments" : b.ownerName}: ${b.stories.length} moment${b.stories.length === 1 ? "" : "s"}${fresh ? ", new" : ""}`}
+            className={`${tile} w-[180px] ${fresh ? "ring-[3px] ring-inset ring-primary" : ""}`} style={{ background: cover?.backgroundColor || "#2b2f2b" }}>
+            {still ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={still} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
+            ) : cover?.kind === "video" ? (
+              <video src={cover.mediaUrl} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+            ) : null}
+            <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+            {!still && cover?.kind !== "video" && <span className="absolute left-2.5 top-2.5"><Avatar name={b.ownerName} size={34} src={b.ownerAvatarUrl} /></span>}
+            <span className="absolute inset-x-2.5 bottom-2 truncate text-[13px] font-semibold text-white">{own ? "Your moment" : b.ownerName.split(" ")[0]}</span>
           </button>
-        )}
-        {buckets.map((b, n) => {
-          const own = n === ownIndex;
-          return (
-            <div key={`${b.ownerType}-${b.ownerId}`} className="relative shrink-0">
-              <button type="button" className={tile} onClick={() => setPlaying(n)}
-                aria-label={`${own ? "Your moments" : b.ownerName}: ${b.stories.length} moment${b.stories.length === 1 ? "" : "s"}${b.hasUnviewed && !own ? ", new" : ""}`}>
-                <span className={`grid h-[64px] w-[64px] place-items-center rounded-full p-[3px] ${b.hasUnviewed && !own ? "bg-gradient-to-tr from-[#f59e0b] via-[#ec4899] to-primary" : "bg-line"}`}>
-                  <span className="grid h-full w-full place-items-center rounded-full bg-surface p-[2px]"><Avatar name={b.ownerName} size={52} src={b.ownerAvatarUrl} /></span>
-                </span>
-                <span className={`w-full truncate text-xs ${own || b.hasUnviewed ? "font-semibold" : "text-muted"}`}>{own ? "You" : b.ownerName}</span>
-              </button>
-              {/* Your ring plays your moments; its + adds another. */}
-              {own && canPost && (
-                <button type="button" aria-label="Add a moment" title="Add a moment" onClick={() => setComposing(true)}
-                  className={`${plus} outline-none focus-visible:ring-4 focus-visible:ring-primary/30`}>
-                  <LuPlus size={14} />
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {failed && <p className="self-center px-2 text-[13px] text-muted">Couldn&apos;t load moments. <button type="button" className="font-semibold text-primary-ink" onClick={() => void load()}>Retry</button></p>}
-      </div>
+        );
+      })}
+      {failed && <p className="self-center px-2 text-[13px] text-muted">Couldn&apos;t load moments. <button type="button" className="font-semibold text-primary-ink" onClick={() => void load()}>Retry</button></p>}
 
       {composing && <StoryComposer onClose={() => setComposing(false)} onCreated={() => void load()} />}
       {playing !== null && buckets[playing] && (
-        <StoryViewer buckets={buckets} start={playing} canManage={canManage} onClose={closeViewer} onViewed={onViewed} onChanged={onChanged} onDeleted={onDeleted} />
+        <StoryViewer buckets={buckets} start={playing} canManage={canManage} onClose={closeViewer} onViewed={onViewed} onChanged={onChanged} onDeleted={onDeleted}
+          onCreate={canPost ? () => { setPlaying(null); setComposing(true); } : undefined} />
       )}
     </section>
   );

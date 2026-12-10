@@ -17,7 +17,7 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LuCheck, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuRepeat2, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
+import { LuCheck, LuChevronLeft, LuChevronRight, LuEllipsis, LuEye, LuGlobe, LuLink2, LuLock, LuMessageCircle, LuNewspaper, LuPause, LuPencil, LuPlay, LuPlus, LuRepeat2, LuSend, LuTrash2, LuUserPlus, LuUsers, LuVolume2, LuVolumeX, LuX } from "react-icons/lu";
 import { Avatar, ConfirmModal } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/http";
@@ -35,7 +35,42 @@ const reported = new Set<string>();
 
 const firstUnviewed = (b: StoryBucket | undefined) => Math.max(0, b ? b.stories.findIndex((s) => !s.viewed) : 0);
 
-export default function StoryViewer({ buckets, start, startAt, canManage, onClose, onViewed, onChanged, onDeleted }: {
+/** What a tile or thumbnail shows for an owner: the moment that plays first (the first one not yet seen). */
+export function bucketCover(b: StoryBucket) {
+  const s = b.stories.find((x) => !x.viewed) ?? b.stories[0];
+  return { story: s, still: s?.kind === "video" ? s.thumbnailUrl : s?.mediaUrl };
+}
+
+/** The viewer's backdrop: near-black with soft teal, rose and violet glows. */
+const BACKDROP = [
+  "radial-gradient(ellipse 38% 55% at 8% 30%, rgba(38,128,128,.55), transparent 70%)",
+  "radial-gradient(ellipse 30% 40% at 96% 14%, rgba(236,140,120,.55), transparent 70%)",
+  "radial-gradient(ellipse 40% 55% at 88% 55%, rgba(120,52,110,.5), transparent 72%)",
+  "radial-gradient(ellipse 45% 50% at 30% 95%, rgba(30,70,80,.45), transparent 70%)",
+  "linear-gradient(#0c1416, #120f17)",
+].join(",");
+
+/** A neighbouring owner's moment beside the main card: a dimmed preview with who and when underneath. */
+function Peek({ bucket, label, onClick }: { bucket: StoryBucket; label: string; onClick: () => void }) {
+  const { story, still } = bucketCover(bucket);
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="group hidden w-[min(15vw,190px)] shrink-0 flex-col gap-2.5 text-left text-white lg:flex">
+      <span className="relative block aspect-[9/14] w-full overflow-hidden rounded-2xl ring-1 ring-white/10" style={{ background: story?.backgroundColor || "#1f2937" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {still && <img src={still} alt="" className="h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-100" draggable={false} />}
+      </span>
+      <span className="flex items-center gap-2">
+        <Avatar name={bucket.ownerName} size={30} src={bucket.ownerAvatarUrl} />
+        <span className="min-w-0 leading-tight">
+          <b className="block truncate text-[13px] font-semibold">{bucket.ownerName}</b>
+          {story && <small className="block truncate text-[11px] text-white/60">{timeAgo(story.publishedAt)}</small>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export default function StoryViewer({ buckets, start, startAt, canManage, onClose, onViewed, onChanged, onDeleted, onCreate }: {
   buckets: StoryBucket[];
   start: number;
   /** Open on this moment (a moment link) rather than the first unviewed one. */
@@ -45,8 +80,11 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
   onViewed: (id: string) => void;
   onChanged: (s: Story) => void;
   onDeleted: (id: string) => void;
+  /** Shown as "Create Moments" in the header when the viewer may add one. */
+  onCreate?: () => void;
 }) {
   const toast = useToast();
+  const [menu, setMenu] = useState(false);
   const [pos, setPos] = useState(() => {
     const at = startAt ? (buckets[start]?.stories.findIndex((s) => s.id === startAt) ?? -1) : -1;
     return { b: start, i: at >= 0 ? at : firstUnviewed(buckets[start]) };
@@ -68,7 +106,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
   // The reaction picker or the who-reacted list is open: hold the story, and leave the keyboard to it.
   const [reacting, setReacting] = useState(false);
   const paused = !!story && pausedId === story.id;
-  const running = !held && !hidden && !sub && !reacting && !replying && !reply && !paused;
+  const running = !held && !hidden && !sub && !reacting && !replying && !reply && !paused && !menu;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
@@ -90,6 +128,8 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
     elapsed.current = 0;
     if (videoRef.current) videoRef.current.currentTime = 0;
   };
+
+  const jump = (b: number) => setPos({ b, i: firstUnviewed(buckets[b]) });
 
   // The timer and key handlers outlive a render, so they call through refs to the latest closures.
   const nextRef = useRef(next);
@@ -127,13 +167,13 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
       // Arrow keys move the caret while typing a reply, not the moment.
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA") && e.key !== "Escape") return;
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") { if (menu) setMenu(false); else onClose(); }
       else if (e.key === "ArrowRight") nextRef.current();
       else if (e.key === "ArrowLeft") prevRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sub, reacting, onClose]);
+  }, [sub, reacting, menu, onClose]);
 
   // Progress. Pictures run on a clock; a video's own playhead is the progress and its `ended` advances.
   const kind = story?.kind;
@@ -190,7 +230,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
     if (go && quick) go();
   };
   const zone = "absolute inset-y-0 z-10 cursor-pointer select-none outline-none [-webkit-tap-highlight-color:transparent]";
-  const round = "grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
+  const round = "grid h-8 w-8 place-items-center rounded-full text-white hover:bg-white/15";
   const chip = "inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur";
 
   /** Only a public moment that is still running can be shared on. */
@@ -244,11 +284,32 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
     }
   };
 
+  const prevBucket = buckets[pos.b - 1];
+  const nextBucket = buckets[pos.b + 1];
+  const arrow = "hidden h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20 disabled:invisible sm:grid";
+  const menuItem = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14px] hover:bg-white/10";
+
   return (
     <>
-      <div role="dialog" aria-modal aria-label={`Moments from ${bucket.ownerName}`} className="fixed inset-0 z-40 grid place-items-center bg-black/90 p-0 sm:p-5"
-        onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className="relative h-full max-h-[100dvh] w-full overflow-hidden bg-[#111827] sm:aspect-[9/16] sm:h-[min(92vh,820px)] sm:w-auto sm:rounded-2xl" style={{ background: story.backgroundColor || "#111827" }}>
+      <div role="dialog" aria-modal aria-label={`Moments from ${bucket.ownerName}`} className="fixed inset-0 z-40 flex flex-col text-white" style={{ background: BACKDROP }}>
+        {/* header: brand + "Moments", then create and close */}
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/10 px-4 sm:px-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/manygym-mark.svg" alt="manygym" width={30} height={30} className="h-[30px] w-[30px] rounded-[9px]" />
+          <h2 className="flex-1 text-[17px] font-semibold">Moments</h2>
+          {onCreate && (
+            <button type="button" onClick={onCreate} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3.5 py-1.5 text-[13px] font-semibold hover:bg-white/10">
+              <LuPlus size={15} />Create Moments
+            </button>
+          )}
+          <button type="button" aria-label="Close moments" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"><LuX size={20} /></button>
+        </header>
+
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-0 sm:gap-6 sm:px-6 sm:py-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+          {prevBucket ? <Peek bucket={prevBucket} label={`Previous: ${prevBucket.ownerName}`} onClick={() => jump(pos.b - 1)} /> : <span className="hidden w-[min(15vw,190px)] shrink-0 lg:block" />}
+          <button type="button" aria-label="Previous" className={arrow} onClick={prev} disabled={pos.b === 0 && index === 0}><LuChevronLeft size={20} /></button>
+
+        <div className="relative h-full max-h-full w-full overflow-hidden bg-[#111827] sm:aspect-[9/16] sm:h-full sm:max-h-[min(78vh,760px)] sm:w-auto sm:rounded-2xl sm:shadow-2xl sm:ring-1 sm:ring-white/10" style={{ background: story.backgroundColor || "#111827" }}>
           {/* media, letterboxed over the moment's background colour */}
           {story.kind === "video" ? (
             <video key={story.id} ref={videoRef} src={story.mediaUrl} poster={story.thumbnailUrl || undefined} playsInline preload="auto"
@@ -262,7 +323,7 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
           <button type="button" aria-label="Previous moment" className={`${zone} left-0 w-1/3`} onPointerDown={press} onPointerUp={() => release(prev)} onPointerLeave={() => setHeld(false)} onPointerCancel={() => setHeld(false)} onContextMenu={(e) => e.preventDefault()} />
           <button type="button" aria-label="Next moment" className={`${zone} right-0 w-2/3`} onPointerDown={press} onPointerUp={() => release(next)} onPointerLeave={() => setHeld(false)} onPointerCancel={() => setHeld(false)} onContextMenu={(e) => e.preventDefault()} />
 
-          {/* top: progress + owner */}
+          {/* top: progress, owner, controls */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/65 to-transparent px-3 pb-8 pt-3 text-white">
             <div className="flex gap-1" aria-hidden>
               {bucket.stories.map((s, n) => (
@@ -271,75 +332,107 @@ export default function StoryViewer({ buckets, start, startAt, canManage, onClos
                 </span>
               ))}
             </div>
-            <div className="mt-2.5 flex items-center gap-2.5">
-              <Avatar name={bucket.ownerName} size={36} src={bucket.ownerAvatarUrl} />
-              <div className="min-w-0 flex-1 leading-tight">
-                <b className="block truncate">{bucket.ownerName}</b>
-                <small className="block truncate text-white/80">
-                  {story.ownerType === "gym" && story.userName ? `${story.userName} · ` : ""}{timeAgo(story.publishedAt)}{story.expiresAt ? ` · ${timeLeft(story.expiresAt)}` : ""}
-                </small>
+            <div className="mt-2.5 flex items-center gap-2">
+              <Avatar name={bucket.ownerName} size={32} src={bucket.ownerAvatarUrl} />
+              <div className="min-w-0 flex-1 truncate text-[13px] leading-tight">
+                <b className="font-semibold">{bucket.ownerName}</b>
+                <span className="text-white/70"> · {story.ownerType === "gym" && story.userName ? `${story.userName} · ` : ""}{timeAgo(story.publishedAt)}</span>
               </div>
-              <span className={chip}>{story.privacy === "public" ? <LuGlobe size={12} /> : story.privacy === "followers" || story.privacy === "only_followers" ? <LuUsers size={12} /> : <LuLock size={12} />}{PRIVACY_LABEL[story.privacy]}</span>
-              <button type="button" aria-label="Close moments" onClick={onClose} className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><LuX size={18} /></button>
-            </div>
-            <div className="pointer-events-auto mt-2 flex justify-end gap-2">
-              {story.kind === "video" && (<>
-                <button type="button" className={round} aria-label={paused ? "Play video" : "Pause video"} title={paused ? "Play" : "Pause"} onClick={() => setPausedId(paused ? "" : story.id)}>{paused ? <LuPlay size={16} /> : <LuPause size={16} />}</button>
-                <button type="button" className={round} aria-label={muted ? "Turn sound on" : "Turn sound off"} title={muted ? "Sound off" : "Sound on"} aria-pressed={!muted} onClick={() => setMuted((v) => !v)}>{muted ? <LuVolumeX size={16} /> : <LuVolume2 size={16} />}</button>
-              </>)}
-              {canShare && <button type="button" className={round} aria-label="Share to your Moments" title="Share to your Moments" onClick={() => setSub("share")}><LuRepeat2 size={16} /></button>}
-              <button type="button" className={round} aria-label="Copy moment link" title="Copy link" onClick={() => void copyLink()}><LuLink2 size={16} /></button>
+              <div className="pointer-events-auto flex items-center gap-0.5">
+                {story.kind === "video" && (<>
+                  <button type="button" className={round} aria-label={paused ? "Play video" : "Pause video"} title={paused ? "Play" : "Pause"} onClick={() => setPausedId(paused ? "" : story.id)}>{paused ? <LuPlay size={16} /> : <LuPause size={16} />}</button>
+                  <button type="button" className={round} aria-label={muted ? "Turn sound on" : "Turn sound off"} title={muted ? "Sound off" : "Sound on"} aria-pressed={!muted} onClick={() => setMuted((v) => !v)}>{muted ? <LuVolumeX size={16} /> : <LuVolume2 size={16} />}</button>
+                </>)}
+                <div className="relative">
+                  <button type="button" className={round} aria-label="More options" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><LuEllipsis size={18} /></button>
+                  {menu && (<>
+                    <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
+                    <div role="menu" className="absolute right-0 top-10 z-20 w-56 rounded-xl border border-white/10 bg-[#1b1d22]/95 p-1.5 shadow-2xl backdrop-blur">
+                      <p className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-white/65">
+                        {story.privacy === "public" ? <LuGlobe size={15} /> : story.privacy === "followers" || story.privacy === "only_followers" ? <LuUsers size={15} /> : <LuLock size={15} />}
+                        {PRIVACY_LABEL[story.privacy]}{story.expiresAt ? ` · ${timeLeft(story.expiresAt)}` : ""}
+                      </p>
+                      {canShare && <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenu(false); setSub("share"); }}><LuRepeat2 size={16} />Share to your Moments</button>}
+                      <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenu(false); void copyLink(); }}><LuLink2 size={16} />Copy link</button>
+                      {manage && <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenu(false); setSub("edit"); }}><LuPencil size={16} />Edit</button>}
+                      {manage && <button type="button" role="menuitem" className={`${menuItem} text-[#ff8a8a]`} onClick={() => { setMenu(false); setSub("delete"); }}><LuTrash2 size={16} />Delete</button>}
+                    </div>
+                  </>)}
+                </div>
+                <button type="button" aria-label="Close moments" onClick={onClose} className={`${round} sm:hidden`}><LuX size={18} /></button>
+              </div>
             </div>
             <span className="sr-only" aria-live="polite">Moment {index + 1} of {bucket.stories.length}{held ? ", paused" : ""}</span>
           </div>
 
-          {/* bottom: source post, caption, reactions, owner tools */}
-          {(
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pb-4 pt-10 text-white">
-              {story.sourcePost && (
-                <div className="rounded-xl bg-white/15 px-3 py-2 backdrop-blur">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-white/85"><LuNewspaper size={12} />From a post{story.sourcePost.gymName ? ` · ${story.sourcePost.gymName}` : ""}</span>
-                  {story.sourcePost.text && <p className="line-clamp-2 text-[13px]">{story.sourcePost.text}</p>}
-                </div>
-              )}
-              {story.caption && <p className="whitespace-pre-wrap text-[15px] [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">{story.caption}</p>}
-              <div className="pointer-events-auto self-start rounded-full bg-white/15 px-3 py-1.5 text-[13px] backdrop-blur">
-                <Reactions key={story.id} target={{ kind: "story", id: story.id }} count={story.reactions} tone="dark" onOpenChange={setReacting} />
+          {/* bottom: source post, caption, reactions, owner tools, reply */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 bg-gradient-to-t from-black/75 to-transparent px-3 pb-3 pt-10 text-white">
+            {story.sourcePost && (
+              <div className="rounded-xl bg-white/15 px-3 py-2 backdrop-blur">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-white/85"><LuNewspaper size={12} />From a post{story.sourcePost.gymName ? ` · ${story.sourcePost.gymName}` : ""}</span>
+                {story.sourcePost.text && <p className="line-clamp-2 text-[13px]">{story.sourcePost.text}</p>}
               </div>
-              {manage && (
-                <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-                  <button type="button" className={chip} onClick={() => setSub("viewers")}><LuEye size={13} />{story.views} view{story.views === 1 ? "" : "s"}</button>
-                  <button type="button" className={chip} onClick={() => setSub("replies")}><LuMessageCircle size={13} />{story.replies} repl{story.replies === 1 ? "y" : "ies"}</button>
-                  {!story.expired && !story.archived && <button type="button" className={chip} onClick={() => setSub("collab")}><LuUserPlus size={13} />Collaborate</button>}
-                  {story.archived && <span className={chip}>Archived</span>}
-                  <span className="ml-auto flex gap-2">
-                    <button type="button" aria-label="Edit moment" title="Edit" className={chip} onClick={() => setSub("edit")}><LuPencil size={13} /></button>
-                    <button type="button" aria-label="Delete moment" title="Delete" className={chip} onClick={() => setSub("delete")}><LuTrash2 size={13} /></button>
-                  </span>
-                </div>
-              )}
-              {!manage && story.replied && (
-                <p className="rounded-2xl border border-white/25 bg-black/30 px-4 py-2.5 text-[15px] backdrop-blur" aria-label="Your reply">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-white/75"><LuCheck size={13} />You replied</span>
-                  {story.myReply && <span className="mt-0.5 block whitespace-pre-wrap break-words">{story.myReply}</span>}
-                  {/* The server puts the reply in the chat with the owner itself — nothing more is sent from here. */}
-                  {story.ownerType === "user" && <Link href={`/messages?user=${encodeURIComponent(story.userId)}`} className="pointer-events-auto mt-1 inline-block text-xs font-semibold underline">Open in Messages</Link>}
-                </p>
-              )}
-              {!manage && !story.replied && !story.expired && (
-                <form className="pointer-events-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void sendReply(); }}>
-                  <input value={reply} maxLength={REPLY_MAX} disabled={sending} aria-label={`Send a message to ${bucket.ownerName}`}
-                    placeholder={`Send message to ${bucket.ownerName}…`}
-                    onChange={(e) => setReply(e.target.value)} onFocus={() => setReplying(true)} onBlur={() => setReplying(false)}
-                    className="min-w-0 flex-1 rounded-full border border-white/40 bg-black/30 px-4 py-2.5 text-[15px] text-white outline-none backdrop-blur placeholder:text-white/70 focus:border-white disabled:opacity-60" />
-                  {reply.trim() && (
-                    <button type="submit" aria-label="Send" disabled={sending} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#111827] disabled:opacity-60"><LuSend size={18} /></button>
-                  )}
-                </form>
-              )}
-            </div>
-          )}
+            )}
+            {story.caption && <p className="whitespace-pre-wrap text-[15px] [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">{story.caption}</p>}
+            {manage && (
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                <button type="button" className={chip} onClick={() => setSub("viewers")}><LuEye size={13} />{story.views} view{story.views === 1 ? "" : "s"}</button>
+                <button type="button" className={chip} onClick={() => setSub("replies")}><LuMessageCircle size={13} />{story.replies} repl{story.replies === 1 ? "y" : "ies"}</button>
+                {!story.expired && !story.archived && <button type="button" className={chip} onClick={() => setSub("collab")}><LuUserPlus size={13} />Collaborate</button>}
+                {story.archived && <span className={chip}>Archived</span>}
+                <span className="pointer-events-auto ml-auto rounded-full bg-white/15 px-3 py-1 text-[13px] backdrop-blur">
+                  <Reactions key={story.id} target={{ kind: "story", id: story.id }} count={story.reactions} tone="dark" onOpenChange={setReacting} />
+                </span>
+              </div>
+            )}
+            {!manage && story.replied && (
+              <p className="rounded-2xl border border-white/25 bg-black/30 px-4 py-2.5 text-[15px] backdrop-blur" aria-label="Your reply">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-white/75"><LuCheck size={13} />You replied</span>
+                {story.myReply && <span className="mt-0.5 block whitespace-pre-wrap break-words">{story.myReply}</span>}
+                {/* The server puts the reply in the chat with the owner itself — nothing more is sent from here. */}
+                {story.ownerType === "user" && <Link href={`/messages?user=${encodeURIComponent(story.userId)}`} className="pointer-events-auto mt-1 inline-block text-xs font-semibold underline">Open in Messages</Link>}
+              </p>
+            )}
+            {!manage && (
+              <div className="pointer-events-auto flex items-center gap-2.5">
+                {!story.replied && !story.expired ? (
+                  <form className="flex min-w-0 flex-1" onSubmit={(e) => { e.preventDefault(); void sendReply(); }}>
+                    <input value={reply} maxLength={REPLY_MAX} disabled={sending} aria-label={`Reply to ${bucket.ownerName}`}
+                      placeholder={`Reply to ${bucket.ownerName.split(" ")[0]}…`}
+                      onChange={(e) => setReply(e.target.value)} onFocus={() => setReplying(true)} onBlur={() => setReplying(false)}
+                      className="min-w-0 flex-1 rounded-full border border-white/30 bg-black/25 px-4 py-2 text-[14px] text-white outline-none backdrop-blur placeholder:text-white/70 focus:border-white disabled:opacity-60" />
+                    <button type="submit" aria-label="Send reply" disabled={sending || !reply.trim()} className="ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/15 disabled:opacity-50"><LuSend size={19} /></button>
+                  </form>
+                ) : <span className="flex-1" />}
+                <span className="text-[13px]"><Reactions key={story.id} target={{ kind: "story", id: story.id }} count={story.reactions} tone="dark" onOpenChange={setReacting} /></span>
+              </div>
+            )}
+          </div>
         </div>
+
+          <button type="button" aria-label="Next" className={arrow} onClick={next}><LuChevronRight size={20} /></button>
+          {nextBucket ? <Peek bucket={nextBucket} label={`Next: ${nextBucket.ownerName}`} onClick={() => jump(pos.b + 1)} /> : <span className="hidden w-[min(15vw,190px)] shrink-0 lg:block" />}
+        </div>
+
+        {/* every owner in the tray, the current one ringed */}
+        {buckets.length > 1 && (
+          <nav aria-label="Everyone's moments" className="hidden shrink-0 justify-center gap-3 overflow-x-auto px-4 pb-4 pt-1 sm:flex">
+            {buckets.map((b, n) => {
+              const { story: c, still } = bucketCover(b);
+              const on = n === pos.b;
+              return (
+                <button key={`${b.ownerType}-${b.ownerId}`} type="button" onClick={() => jump(n)} aria-current={on ? "true" : undefined} aria-label={b.ownerName}
+                  className="flex w-[64px] shrink-0 flex-col items-center gap-1.5">
+                  <span className={`block h-[52px] w-[60px] overflow-hidden rounded-lg ${on ? "ring-2 ring-primary ring-offset-2 ring-offset-black/60" : "opacity-75 hover:opacity-100"}`} style={{ background: c?.backgroundColor || "#1f2937" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {still ? <img src={still} alt="" className="h-full w-full object-cover" draggable={false} /> : <span className="grid h-full place-items-center"><Avatar name={b.ownerName} size={30} src={b.ownerAvatarUrl} /></span>}
+                  </span>
+                  <span className={`w-full truncate text-center text-[11px] ${on ? "font-semibold" : "text-white/75"}`}>{b.isSelf ? "You" : b.ownerName.split(" ")[0]}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
       {sub === "edit" && <StoryEditModal story={story} onClose={() => setSub(null)} onSaved={onChanged} />}

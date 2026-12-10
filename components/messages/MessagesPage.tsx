@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Messages — the full-size chat: conversations on the left, the open thread on the right. On small screens
- * the two take turns. The engine is `useMessaging`; the same thread also runs in the floating chat box
+ * Messages — the full-size chat: conversations on the left, the open thread in a card on the right. The page
+ * has no sidebar, so it centres itself in a max-width column. On small screens the two take turns. The engine is `useMessaging`; the same thread also runs in the floating chat box
  * (`ChatDock`) on every other page.
  *
  * `/messages?user=<id>` opens — or starts — the personal conversation with that person, which is how profiles
@@ -16,7 +16,8 @@ import { card } from "@/lib/ui";
 import { ConversationList, NewMessageButton, Thread } from "./ChatParts";
 import { useMessaging } from "./useMessaging";
 
-const iconBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background text-foreground outline-none transition-colors hover:bg-primary-50 hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
+const iconBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted outline-none transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40";
+const composeBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-on-primary shadow-[0_6px_14px_-6px_rgba(74,140,40,.55)] outline-none transition-colors hover:bg-primary-600 focus-visible:ring-2 focus-visible:ring-primary/40";
 
 export default function MessagesPage() {
   const m = useMessaging({ readQuery: true });
@@ -25,12 +26,12 @@ export default function MessagesPage() {
   const members = memberRows.filter((x) => x.userId).map((x) => ({ id: x.id, name: fullName(x), userId: x.userId! }));
 
   return (
-    <div className={`${card} grid h-[calc(100dvh-132px)] min-h-[460px] overflow-hidden lg:grid-cols-[340px_minmax(0,1fr)]`}>
-      <aside className={`${m.active ? "hidden lg:flex" : "flex"} min-h-0 flex-col border-line lg:border-r`}>
-        <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-          <h1 className="flex-1 text-2xl font-extrabold">Chats</h1>
-          <NewMessageButton m={m} className={iconBtn} />
+    <div className="mx-auto grid h-[calc(100dvh-132px)] min-h-[460px] w-full max-w-[1200px] gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:gap-6">
+      <aside className={`${m.active ? "hidden lg:flex" : "flex"} min-h-0 flex-col`}>
+        <div className="flex items-center gap-2 px-3 pb-4 pt-2">
+          <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">Messages</h1>
           <button aria-label="Refresh" title="Refresh" disabled={m.loading} onClick={() => void m.refresh()} className={iconBtn}><LuRefreshCw size={16} /></button>
+          <NewMessageButton m={m} className={composeBtn} />
         </div>
         {/* Members can only be picked from the gym's inbox — the list is the gym's, and so is the conversation. */}
         {m.scope === "gym" && members.length > 0 && (
@@ -52,7 +53,7 @@ export default function MessagesPage() {
         <ConversationList m={m} />
       </aside>
 
-      <section className={`${m.active ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}>
+      <section className={`${card} ${m.active ? "flex" : "hidden lg:flex"} min-h-0 flex-col overflow-hidden rounded-2xl`}>
         {m.active ? (
           <Thread m={m} onBack={m.closeConversation} />
         ) : (

@@ -564,9 +564,15 @@ export const postFromApi = (p: T.GymPostDetail | T.GymPostList): Post => {
     followingGym: flag(x.is_following_gym),
     followingAuthor: flag(x.is_following_author),
     connectedGym: flag(x.is_connected_gym),
+    taggedGym: tagGymOf(x.tagged_gym),
+    taggedUsers: Array.isArray(x.tagged_users) ? (x.tagged_users as Record<string, unknown>[]).map((u) => ({
+      id: str(u.id as string), name: str((u.full_name ?? u.name) as string), avatarUrl: mediaUrl(u.avatar_url as string | null | undefined),
+    })) : undefined,
     media: (d.media_attachments ?? []).map((raw): PostMedia => {
       const m = raw as unknown as Record<string, string | undefined>;
+      const secs = (raw as unknown as { duration_seconds?: unknown }).duration_seconds;
       return {
+        durationSeconds: typeof secs === "number" ? secs : undefined,
         id: str(m.id),
         // Same URL preference as the gallery — post media is optimised the same way.
         url: mediaUrl(m.resolved_media_url || m.optimized_url || m.media_url || m.original_url),
@@ -586,6 +592,23 @@ export const postFromApi = (p: T.GymPostDetail | T.GymPostList): Post => {
   };
 };
 
+function tagGymOf(v: unknown): Post["taggedGym"] {
+  if (!v || typeof v !== "object") return v === null ? null : undefined;
+  const g = v as Record<string, string | null | undefined>;
+  return { id: str(g.id), name: str(g.name), avatarUrl: mediaUrl(g.avatar_url) };
+}
+
+/** `tagged_gym_id` and `tagged_user_ids`, only when the draft has them. */
+const tagsOf = (p: Post): { tagged_gym_id?: string; tagged_user_ids?: string[] } => ({
+  ...(p.taggedGym?.id ? { tagged_gym_id: p.taggedGym.id } : {}),
+  ...(p.taggedUsers ? { tagged_user_ids: p.taggedUsers.map((u) => u.id) } : {}),
+});
+
+/** Trim metadata for one media item; nothing when the whole clip is kept. */
+const trimOf = (m: PostMedia) =>
+  m.kind === "video" && m.trim ? { trim_start_seconds: round2(m.trim.start), trim_end_seconds: round2(m.trim.end) } : {};
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 /** `follower_ids` for "Only some people"; nothing for every other audience. */
 const audienceOf = (p: Post): { follower_ids?: string[] } => (privacyOf(p) === "only_followers" ? { follower_ids: p.followerIds ?? [] } : {});
 
@@ -593,10 +616,11 @@ export const postToApi = (p: Post): T.GymPostCreateRequest => ({
   content_text: p.text || undefined,
   privacy: privacyOf(p) as T.GymPostCreateRequest["privacy"],
   ...audienceOf(p),
+  ...tagsOf(p),
   media_items: p.media.length
     ? p.media
         .filter((m) => !m.url.startsWith("data:") && !m.url.startsWith("blob:"))
-        .map((m, i) => ({ media_url: m.url, media_type: m.kind === "video" ? "video" : "picture", order_index: i }))
+        .map((m, i) => ({ media_url: m.url, media_type: m.kind === "video" ? "video" : "picture", order_index: i, ...trimOf(m) }))
     : undefined,
 });
 
@@ -607,13 +631,21 @@ export const postToApi = (p: Post): T.GymPostCreateRequest => ({
  * They need not be: `POST /posts/` accepts `multipart/form-data` with repeated binary `files` entries, and the
  * server stores and converts them to WebP. Verified against the live API — `files` and `media_files` both
  * attach; a singular `file` returns 201 and is **silently ignored**, leaving a post with no media.
+ *
+ * `media_items` travels alongside as a JSON string, paired with `files` by index, to carry each video's trim.
  */
-async function createPostWithFiles(text: string, privacy: string, files: File[], followerIds: string[] = []): Promise<T.GymPostDetail> {
+async function createPostWithFiles(p: Post, uploads: PostMedia[]): Promise<T.GymPostDetail> {
   const form = new FormData();
-  if (text) form.append("content_text", text);
-  form.append("privacy", privacy);
-  for (const id of followerIds) form.append("follower_ids", id);
-  for (const f of files) form.append("files", f);
+  if (p.text) form.append("content_text", p.text);
+  form.append("privacy", privacyOf(p));
+  for (const id of audienceOf(p).follower_ids ?? []) form.append("follower_ids", id);
+  const tags = tagsOf(p);
+  if (tags.tagged_gym_id) form.append("tagged_gym_id", tags.tagged_gym_id);
+  if (tags.tagged_user_ids?.length) form.append("tagged_user_ids", JSON.stringify(tags.tagged_user_ids));
+  for (const m of uploads) form.append("files", m.file as File);
+  if (uploads.some((m) => m.trim)) {
+    form.append("media_items", JSON.stringify(uploads.map((m, i) => ({ media_type: m.kind === "video" ? "video" : "picture", order_index: i, ...trimOf(m) }))));
+  }
   const g = gym();
   return request<T.GymPostDetail>("POST", `/api/v1/posts/${g ? `?gym_id=${encodeURIComponent(g)}` : ""}`, { form });
 }
@@ -625,12 +657,12 @@ export const posts = {
     return (await collect<T.GymPostList>((q) => api.postsList({ gym_id: g, ...q }))).map(postFromApi);
   },
   create: async (p: Post): Promise<Post> => {
-    const files = p.media.map((m) => m.file).filter((f): f is File => !!f);
-    if (files.length) return postFromApi(await createPostWithFiles(p.text, privacyOf(p), files, audienceOf(p).follower_ids));
+    const uploads = p.media.filter((m) => !!m.file);
+    if (uploads.length) return postFromApi(await createPostWithFiles(p, uploads));
     return postFromApi(await api.postsCreate(postToApi(p), G()));
   },
   update: async (p: Post): Promise<Post> =>
-    postFromApi(await api.postsPartialUpdate(p.id, { content_text: p.text, privacy: privacyOf(p) as T.PatchedGymPostUpdateRequest["privacy"], ...audienceOf(p) }, G())),
+    postFromApi(await api.postsPartialUpdate(p.id, { content_text: p.text, privacy: privacyOf(p) as T.PatchedGymPostUpdateRequest["privacy"], ...audienceOf(p), ...tagsOf(p) }, G())),
   remove: (id: string) => api.postsDestroy(id, G()),
 };
 

@@ -1,25 +1,27 @@
 "use client";
 
 /**
- * A person's home when they aren't running a gym: stories, the composer, then the "For you" feed — everyone they follow,
- * the gyms they belong to, and public posts. No tabs or search box here: the top bar has Search, and the Studio
+ * A person's home when they aren't running a gym: moments across the top, the composer and the "For you" feed,
+ * with their gyms in a narrow column beside it. The feed is everyone they follow, the gyms they belong to, and
+ * public posts. No tabs or search box here: the top bar has Search, and the Studio
  * still offers the other feeds next to a gym's own wall.
  */
 import { useState } from "react";
 import { LuImage } from "react-icons/lu";
 import CommunityFeed from "@/components/studio/CommunityFeed";
 import { Composer, type PostDraft } from "@/components/studio/Feed";
-import { Avatar, ConfirmModal } from "@/components/ui/parts";
+import { ConfirmModal } from "@/components/ui/parts";
+import MyGymsCard from "./MyGymsCard";
 import { useToast } from "@/components/ui/Toast";
 import { posts as postsApi } from "@/lib/api/adapters";
-import { ApiError, mediaUrl } from "@/lib/api/http";
+import { ApiError } from "@/lib/api/http";
 import type { Post } from "@/lib/posts";
 import Stories from "@/components/studio/Stories";
 import { useAuth } from "@/components/AuthProvider";
-import { btnGhost, btnPrimary, card } from "@/lib/ui";
+import { btnGhost, card } from "@/lib/ui";
 
 export default function PersonalFeed() {
-  const { user, me } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
   // Composer: `null` closed; `editing` null for a new post.
   const [composer, setComposer] = useState<{ key: number; editing: Post | null } | null>(null);
@@ -53,27 +55,29 @@ export default function PersonalFeed() {
     }
   };
   return (
-    <div className="mx-auto grid max-w-[720px] gap-4">
+    <div className="mx-auto grid max-w-[1000px] gap-4">
       <Stories />
 
-      {user && (
-        <section className={`${card} grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4`} aria-label="Create a post">
-          <Avatar name={user.name || "You"} size={44} src={mediaUrl(me?.avatarUrl)} />
-          <div className="flex flex-col gap-2.5">
-            <button type="button" onClick={() => open()} className="w-full rounded-[10px] border border-line bg-background px-3.5 py-3 text-left text-muted hover:border-primary/40">
-              What&apos;s on your mind{user.name ? `, ${user.name.split(" ")[0]}` : ""}?
-            </button>
-            <div className="flex justify-between gap-2.5">
-              <button type="button" className={btnGhost} onClick={() => open()}><LuImage size={17} />Photo / Video</button>
-              <button type="button" className={btnPrimary} onClick={() => open()}>Create post</button>
-            </div>
-          </div>
-        </section>
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid min-w-0 gap-4">
+          {user && (
+            // The text box starts right at the card's left edge (no avatar gutter), per the design.
+            <section className={`${card} flex items-center gap-2.5 p-3`} aria-label="Create a post">
+              <button type="button" onClick={() => open()} className="min-w-0 flex-1 rounded-[10px] bg-background px-3.5 py-2.5 text-left text-muted hover:bg-line/60">
+                Share anything..
+              </button>
+              <button type="button" className={`${btnGhost} shrink-0`} onClick={() => open()}><LuImage size={17} />Photo / Video</button>
+            </section>
+          )}
 
-      <section>
-        <CommunityFeed feedType="all" searchable={false} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
-      </section>
+          <section>
+            <CommunityFeed feedType="all" searchable={false} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
+          </section>
+        </div>
+        <aside className="hidden lg:sticky lg:top-[76px] lg:block">
+          <MyGymsCard />
+        </aside>
+      </div>
 
       {composer && <Composer key={composer.key} editing={composer.editing} onClose={() => setComposer(null)} onSave={save} />}
       <ConfirmModal open={!!deleting} title="Delete post?" onClose={() => setDeleting(null)} onConfirm={() => void remove()}

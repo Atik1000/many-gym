@@ -29,6 +29,9 @@
  * **Containers.** Inbox, Requests, Archived and Spam (`lib/api/messaging-inbox.ts`). Only the inbox notifies
  * or counts towards the badge; a first message from a stranger lands in Requests.
  *
+ * **Attachments** travel inside the encrypted plaintext (`./attachments.ts`) and are always sent over REST, so a
+ * size refusal comes back as an error rather than a dropped socket frame.
+ *
  * Only one instance should be mounted at a time (each owns a socket): the chat box steps aside on `/messages`.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -43,12 +46,13 @@ import {
 } from "@/lib/api/e2ee";
 import { PIN_SESSION_DAYS, backupStatus, forgotPin, messageHistory, resetPin, saveBackup, verifyPin, verifyResetOtp, type BackupStatus } from "@/lib/api/messaging-keys";
 import {
-  acceptRequest, blockMessages, conversationDetail, listConversations, moveConversation, readUnreadConversations, setUnreadConversations, subscribeUnreadConversations,
+  acceptRequest, blockMessages, conversationDetail, deleteConversation, listConversations, moveConversation, readUnreadConversations, setUnreadConversations, subscribeUnreadConversations,
   unblockMessages, unreadCount, CONTAINERS, type Container,
 } from "@/lib/api/messaging-inbox";
 import { unblockUser } from "@/lib/api/user-settings";
 import { createIndexer, searchMessages, tokensForMessage, tokensForQuery, wordsOf } from "@/lib/api/message-search";
 import { MessagingSocket, type ServerEvent, type SocketStatus, type WireMessage } from "@/lib/api/messaging-socket";
+import { packAttachment, prepareAttachment, unpackMessage, type Attachment } from "./attachments";
 
 export type Conversation = {
   id: string; title: string; sub: string; unread: number; avatarUrl?: string; lastAt?: string; targetUserId?: string; targetGymId?: string;
@@ -67,7 +71,7 @@ export type Conversation = {
 export type Scope = "personal" | "gym";
 /** The moment a message is a reply to (`nonce: "moment_reply"`): enough to show what was replied to. */
 export type MomentReply = { momentId: string; mediaUrl: string; thumbnailUrl: string; caption: string };
-export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean; moment?: MomentReply };
+export type Message = { id: string; mine: boolean; at: string; text: string | null; locked: boolean; read?: boolean; pending?: boolean; moment?: MomentReply; attachment?: Attachment };
 
 /**
  * A reply to a moment reaches the chat as a message the **server** wrote, so it is not encrypted to anyone:
@@ -233,6 +237,8 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   /** The gym's other devices (staff browsers), so a reply sent as the gym stays readable to them. */
   const gymReadersRef = useRef<Reader[]>([]);
   const pendingRef = useRef<string[]>([]); // optimistic temp ids awaiting their ack
+  /** Attachments in flight over REST, by ciphertext → temp id, so our own socket echo can't duplicate them. */
+  const restPendingRef = useRef<Map<string, string>>(new Map());
   const seenRef = useRef<Set<string>>(new Set());
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingSentRef = useRef(0);
@@ -242,15 +248,20 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   useEffect(() => { peerKeyRef.current = peerKey; }, [peerKey]);
   useEffect(() => { peerReadersRef.current = peerReaders; }, [peerReaders]);
 
-  /** Opens a stored or live message: v2 with this device or the restored backup key, v1 with the peer's identity key. */
+  /**
+   * Opens a stored or live message: v2 with this device or the restored backup key, v1 with the peer's identity
+   * key. `text` is what to show and search; a file sent with it comes back as `attachment`.
+   */
   const decode = useCallback(async (r: { ciphertext?: unknown; nonce?: unknown; encrypted_keys?: unknown; message?: unknown }, legacyPeer: string | null) => {
     const reply = momentReplyOf(r);
-    if (reply) return reply.text;
+    if (reply) return { text: reply.text };
     const cipher = str(r.ciphertext);
     const nonce = str(r.nonce);
-    if (!cipher || !nonce) return null;
-    if (isEnvelope(r.encrypted_keys)) return openEnvelope(cipher, nonce, r.encrypted_keys, meId);
-    return legacyPeer ? openMessage(cipher, nonce, legacyPeer) : null;
+    if (!cipher || !nonce) return { text: null };
+    // An uploaded file downloads through the inbox it was read in.
+    const gym = scopeGymRef.current;
+    if (isEnvelope(r.encrypted_keys)) return unpackMessage(await openEnvelope(cipher, nonce, r.encrypted_keys, meId), gym);
+    return unpackMessage(legacyPeer ? await openMessage(cipher, nonce, legacyPeer) : null, gym);
   }, [meId]);
 
   // ---- message search: tokens for what this browser decrypts, kept per person and inbox ----
@@ -319,11 +330,22 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
 
       if (cur && cid === cur.id) {
         // Decrypt against the other party's identity key (for our own echo, that's the peer too).
-        const text = await decode(wire, peerKeyRef.current);
+        const { text, attachment } = await decode(wire, peerKeyRef.current);
         if (id) seenRef.current.add(id);
-        if (mine && pendingRef.current.length && masterRef.current) indexerRef.current?.markSent([id]); // sent with its tokens
+        const restTmp = mine ? restPendingRef.current.get(str(wire.ciphertext)) : undefined;
+        if (restTmp) restPendingRef.current.delete(str(wire.ciphertext));
+        if (mine && (restTmp || pendingRef.current.length) && masterRef.current) indexerRef.current?.markSent([id]); // sent with its tokens
         else index([{ id, text }]);
         setMessages((prev) => {
+          // Our own attachment, echoed before its REST response came back.
+          if (restTmp) {
+            const i = prev.findIndex((m) => m.id === restTmp);
+            if (i >= 0) {
+              const next = prev.slice();
+              next[i] = { ...next[i], id: id || restTmp, pending: false };
+              return next;
+            }
+          }
           // Reconcile our own optimistic copy if its ack hasn't landed yet.
           if (mine && pendingRef.current.length) {
             const tmp = pendingRef.current.shift()!;
@@ -335,13 +357,13 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
             }
           }
           if (prev.some((m) => m.id === id)) return prev;
-          return [...prev, { id: id || crypto.randomUUID(), mine, at: str(wire.sent_at), text, locked: text === null, moment: momentReplyOf(wire)?.moment }];
+          return [...prev, { id: id || crypto.randomUUID(), mine, at: str(wire.sent_at), text, locked: text === null, moment: momentReplyOf(wire)?.moment, attachment }];
         });
         // We're looking at it — tell the server it's read.
         if (!mine) socketRef.current?.markRead(cid);
       } else if (bump && !mine) {
         // Not on screen, but still searchable: messages to more than one device open without the peer's key.
-        if (isEnvelope(wire.encrypted_keys)) void decode(wire, null).then((text) => index([{ id, text }]));
+        if (isEnvelope(wire.encrypted_keys)) void decode(wire, null).then(({ text }) => index([{ id, text }]));
         // Not the open conversation: raise its unread badge so the list reflects the new message.
         let known = false;
         setList((l) => {
@@ -716,7 +738,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
   };
   const decodeRows = (rows: Record<string, unknown>[], legacyPeer: string | null) =>
     Promise.all(rows.map(async (r): Promise<Message> => {
-      const text = await decode(r, legacyPeer);
+      const { text, attachment } = await decode(r, legacyPeer);
       const id = str(r.id);
       return {
         id: id || crypto.randomUUID(),
@@ -726,6 +748,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         locked: text === null,
         read: str(r.delivery_status) === "read" || !!r.read_at,
         moment: momentReplyOf(r)?.moment,
+        attachment,
       };
     }));
 
@@ -779,17 +802,32 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     socketRef.current?.typing(cur.id, true);
   };
 
-  /** Sends the draft — or `quick`, a ready-made message such as a thumbs-up, leaving the draft alone. */
-  const send = async (quick?: string) => {
+  /**
+   * Sends the draft — or `quick`, a ready-made message such as a thumbs-up, leaving the draft alone. With
+   * `file`, the draft goes as its caption. Resolves false when nothing was sent.
+   */
+  const send = async (quick?: string, file?: File): Promise<boolean> => {
     const text = (quick ?? draft).trim();
-    if (!text || !active) return;
-    if (active.canMessage === false) return toast(active.disabledReason || "You can't send messages to this person right now.");
-    if (!canSend) return toast(noKeyNote);
+    if ((!text && !file) || !active) return false;
+    if (active.canMessage === false) { toast(active.disabledReason || "You can't send messages to this person right now."); return false; }
+    if (!canSend) { toast(noKeyNote); return false; }
+    let attachment: Attachment | undefined;
+    // Shown straight away from the picked file; a large one is encrypted and uploaded below.
+    const preview = file ? URL.createObjectURL(file) : "";
     if (quick === undefined) setDraft("");
     const tmpId = `tmp-${crypto.randomUUID()}`;
-    const optimistic: Message = { id: tmpId, mine: true, at: new Date().toISOString(), text, locked: false, pending: true };
+    const optimistic: Message = {
+      id: tmpId, mine: true, at: new Date().toISOString(), text, locked: false, pending: true,
+      attachment: file ? { name: file.name, mime: file.type, size: file.size, localUrl: preview } : undefined,
+    };
     setMessages((m) => [...m, optimistic]);
+    let sealedCipher = "";
     try {
+      if (file) {
+        attachment = await prepareAttachment(file, active.id, scopeGym);
+        if (attachment.localUrl && attachment.localUrl !== preview) URL.revokeObjectURL(attachment.localUrl);
+        attachment = { ...attachment, localUrl: preview };
+      }
       const mine = await deviceKeys();
       const own = loadMaster(meId);
       // The other side, this browser, the person's own backup key (their other devices), and — writing as a
@@ -800,7 +838,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         ...(own ? [{ id: `backup:${meId}`, publicKey: own.publicKey }] : []),
         ...(scopeGym ? gymReadersRef.current : []),
       ];
-      const sealed = await sealFor(text, readers);
+      const sealed = await sealFor(attachment ? packAttachment(text, attachment) : text, readers);
       // Blinded words, so this message turns up when its sender searches (nothing readable leaves).
       const searchTokens = own ? await tokensForMessage(text, own.searchKey) : [];
       const base = {
@@ -810,22 +848,28 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
         sender_device_id: mine.deviceId,
       };
 
-      // Prefer the socket (live + ack); fall back to REST when it's not connected.
-      const viaSocket = socketRef.current?.sendMessage({ conversation_id: active.id, ...base }) ?? false;
+      // Prefer the socket (live + ack); fall back to REST when it's not connected. Attachments always use REST.
+      const viaSocket = !attachment && (socketRef.current?.sendMessage({ conversation_id: active.id, ...base }) ?? false);
       if (viaSocket) {
         pendingRef.current.push(tmpId); // reconciled by message_sent_ack / our own new_message echo
       } else {
+        if (attachment) { sealedCipher = sealed.ciphertext; restPendingRef.current.set(sealedCipher, tmpId); }
         const saved = await api.messagingConversationsMessagesCreate(active.id, { ...base, sender_gym_id: scopeGym ?? undefined });
         const realId = str((saved as { id?: string })?.id);
         if (realId) seenRef.current.add(realId);
         if (realId && searchTokens.length) indexerRef.current?.markSent([realId]);
         setMessages((prev) => prev.map((m) => (m.id === tmpId ? { ...m, id: realId || tmpId, pending: false } : m)));
       }
+      return true;
     } catch (e) {
       // Roll the optimistic bubble back so the person knows it didn't go.
       setMessages((prev) => prev.filter((m) => m.id !== tmpId));
+      if (preview) URL.revokeObjectURL(preview);
       if (quick === undefined) setDraft(text);
-      toast(e instanceof ApiError ? e.message : "Couldn't send that message");
+      toast(e instanceof ApiError ? e.message : file ? (e as Error)?.message || "Couldn't send that file" : "Couldn't send that message");
+      return false;
+    } finally {
+      if (sealedCipher) restPendingRef.current.delete(sealedCipher);
     }
   };
 
@@ -901,12 +945,28 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     try {
       await moveConversation(c.id, to, scopeGym);
       patchConversation(c.id, { container: to });
-      // It has left the container on screen.
-      if (to !== container) setList((l) => l.filter((x) => x.id !== c.id));
+      // It has left the container on screen — and the open thread with it.
+      if (to !== container) {
+        setList((l) => l.filter((x) => x.id !== c.id));
+        if (activeRef.current?.id === c.id) closeConversation();
+      }
       toast(to === "inbox" ? "Moved to Inbox" : `Moved to ${labelOf(to)} — you won't be notified about new messages`);
       void refreshUnread();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't move that conversation");
+    }
+  };
+
+  /** Deletes the conversation for this account, if the server supports it; the error says so when it doesn't. */
+  const remove = async (c: Conversation) => {
+    try {
+      await deleteConversation(c.id, scopeGym);
+      setList((l) => l.filter((x) => x.id !== c.id));
+      if (activeRef.current?.id === c.id) closeConversation();
+      toast("Conversation deleted");
+      void refreshUnread();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't delete that conversation");
     }
   };
 
@@ -980,7 +1040,7 @@ export function useMessaging({ readQuery = false }: { readQuery?: boolean } = {}
     active, messages, busy, hasOlder, loadingOlder, loadOlder, draft, setDraft, peerKey, canSend, peerBackupKey, peerTyping,
     registered, starting, startProblem, withPerson, noKeyNote,
     keyState, backup, master, pinLocked, pinDays, holdsBackupKey, setupCode, restoreCode, requestPinReset, checkResetOtp, finishPinReset,
-    moveTo, accept, setMessageBlock, unblockPerson,
+    moveTo, remove, accept, setMessageBlock, unblockPerson,
     openConversation, closeConversation, startWith, openWithUser, send, emitTyping, refresh, registerDevice,
   };
 }

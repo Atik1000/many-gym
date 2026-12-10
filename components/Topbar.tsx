@@ -80,7 +80,8 @@ export default function Topbar() {
           const on = match.some((p) => pathname === p || pathname.startsWith(`${p}/`));
           return (
             <Link key={label} href={href} aria-label={label} aria-current={on ? "page" : undefined}
-              className={`flex min-w-[44px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition-colors sm:min-w-[76px] sm:px-3 ${on ? "bg-primary-50 text-foreground" : "text-foreground hover:bg-background"}`}>
+              className={`relative flex min-w-[44px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-foreground transition-colors sm:min-w-[76px] sm:px-3 ${on ? "" : "hover:bg-background"}`}>
+              {on && <span aria-hidden className="absolute inset-x-2 -bottom-[7px] h-[3px] rounded-full bg-primary" />}
               <span className="relative">
                 <Icon size={22} strokeWidth={on ? 2.2 : 1.8} />
                 {href === "/messages" && unread > 0 && (

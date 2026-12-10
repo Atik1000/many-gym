@@ -1,37 +1,87 @@
 "use client";
 
 import FollowerPicker from "@/components/people/FollowerPicker";
-import { EmptyState } from "@/components/ui/parts";
 import { LuNewspaper } from "react-icons/lu";
 
 import { Reveal } from "@/components/ui/Motion";
 import { MotionButton } from "@/components/ui/Motion";
-import { useEffect, useRef, useState } from "react";
-import { LuImage as ImageIcon, LuLoaderCircle as Loader2, LuX as X, LuPlus, LuX } from "react-icons/lu";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { LuCheck, LuChevronDown, LuDumbbell, LuImage as ImageIcon, LuImagePlus, LuLoaderCircle as Loader2, LuSlidersHorizontal, LuUserPlus, LuUsers, LuX as X, LuPlus, LuX } from "react-icons/lu";
 import { useAuth } from "@/components/AuthProvider";
+import { Avatar, EmptyState } from "@/components/ui/parts";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { uploadFile, useResource } from "@/lib/api";
 import { uid } from "@/lib/id";
 import { ACCEPT, validateFiles } from "@/lib/media";
-import { PRIVACY_HINT, PRIVACY_LABEL, privacyChoices, privacyOf, type Post, type PostMedia, type PostPrivacy } from "@/lib/posts";
+import { PRIVACY_HINT, PRIVACY_LABEL, privacyChoices, privacyOf, type Post, type PostMedia, type PostPrivacy, type TaggedPerson } from "@/lib/posts";
 import { FEED_TABS, type FeedType } from "@/lib/api/feed";
-import { currentGymId } from "@/lib/api/http";
+import { currentGymId, mediaUrl } from "@/lib/api/http";
+import type { FollowPerson } from "@/lib/api/social";
 import CommunityFeed from "./CommunityFeed";
 import MyPostsList from "./MyPostsList";
+import MediaEditor, { VideoPreview, trimLabel, type Trim } from "./MediaEditor";
+import TagPeople from "./TagPeople";
 import { posts as postsApi } from "@/lib/api/adapters";
 import { ApiError } from "@/lib/api/http";
 import { refreshResource } from "@/lib/api";
 import { Logo, PostCard } from "./PostCard";
 import { btnGhost, btnPrimary, card, errorText, hint } from "@/lib/ui";
 
-// a media item in the composer: already-uploaded (no `file`) or newly picked (uploaded when you publish)
-type DraftMedia = PostMedia & { file?: File };
+// a media item in the composer: already-uploaded (no `file`) or newly picked (uploaded when you publish).
+// `trim` is the chosen part of a picked video, sent as `trim_start_seconds` / `trim_end_seconds`.
+type DraftMedia = PostMedia & { file?: File; trim?: Trim };
 
 // PostPages and older call sites import the card from here.
 export { PostCard };
 
-export type PostDraft = { text: string; media: PostMedia[]; members: boolean; privacy: PostPrivacy; followerIds: string[] };
+export type PostDraft = {
+  text: string; media: PostMedia[]; members: boolean; privacy: PostPrivacy; followerIds: string[];
+  /** The gym a personal post is for (`tagged_gym_id`, required on a new personal post). Absent on a gym's own post. */
+  taggedGym?: Post["taggedGym"];
+  /** People tagged with "Add people" (`tagged_user_ids`), all of them people the author follows. */
+  taggedUsers?: TaggedPerson[];
+};
+
+const roundOnMedia = "grid h-9 w-9 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm transition-colors hover:bg-black/70";
+const roundOnThumb = "grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80";
+
+/** A chip that opens a short list of choices under it. */
+function ChipMenu<T extends string>({ label, icon, tone, open, onToggle, options, value, onPick }: {
+  label: string; icon: React.ReactNode; tone: string; open: boolean; onToggle: (open: boolean) => void;
+  options: { value: T; label: string; hint?: string }[]; value: T | ""; onPick: (v: T) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onToggle(false); };
+    document.addEventListener("mousedown", outside);
+    return () => document.removeEventListener("mousedown", outside);
+  }, [open, onToggle]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => onToggle(!open)}
+        className={`flex h-9 max-w-[220px] items-center gap-1.5 rounded-[10px] px-3 text-[14px] font-semibold ${tone}`}>
+        {icon}<span className="truncate">{label}</span><LuChevronDown size={15} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <ul role="listbox" aria-label={label} className="absolute left-0 top-full z-10 mt-1.5 max-h-60 w-64 overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl">
+          {options.map((o) => (
+            <li key={o.value} role="option" aria-selected={o.value === value}>
+              <button type="button" onClick={() => { onPick(o.value); onToggle(false); }}
+                className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left hover:bg-background">
+                <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{o.label}</b>{o.hint && <small className="block text-muted">{o.hint}</small>}</span>
+                {o.value === value && <LuCheck size={16} className="mt-0.5 shrink-0 text-primary-ink" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * The post composer — used on a gym's wall and on a person's own home feed. Under a personal token the server
@@ -39,33 +89,80 @@ export type PostDraft = { text: string; media: PostMedia[]; members: boolean; pr
  * `onSave` may return a promise: the dialog then stays open, busy, until it settles, and shows its error.
  */
 export function Composer({ editing, onClose, onSave }: { editing: Post | null; onClose: () => void; onSave: (d: PostDraft) => void | Promise<void> }) {
+  const { me } = useAuth();
   // the parent remounts this (via `key`) for each open, so initial state is always fresh
   const [text, setText] = useState(editing?.text ?? "");
   const [media, setMedia] = useState<DraftMedia[]>(editing?.media ?? []);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState<PostPrivacy>(editing ? privacyOf(editing) : "public");
   const [followerIds, setFollowerIds] = useState<string[]>(editing?.followerIds ?? []);
   // "Only some people" with nobody picked would be a post no follower can see.
   const nobody = privacy === "only_followers" && followerIds.length === 0;
   // A gym may limit a post to its members; a personal profile can't (the API rejects it).
-  const asGym = !!currentGymId();
+  const tokenGym = currentGymId();
+  const asGym = !!tokenGym;
   const choices = privacyChoices(asGym);
+  // Every new post is for one of the account's gyms: under a gym token that gym, otherwise the person picks.
+  const gyms = me?.accessibleGyms ?? [];
+  const [gymId, setGymId] = useState(tokenGym ?? editing?.taggedGym?.id ?? "");
+  const gymName = gyms.find((g) => g.id === gymId)?.name ?? (asGym ? me?.gymName : editing?.taggedGym?.name) ?? "";
+  // A personal original post needs its gym; a share and a gym's own post do not.
+  const needsGym = !asGym && !editing?.isRepost && !gymId;
+  const [tagged, setTagged] = useState<FollowPerson[]>(
+    (editing?.taggedUsers ?? []).map((u) => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl, sub: "", isPrivate: false })));
+  const [menu, setMenu] = useState<"privacy" | "gym" | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tagging, setTagging] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const dragFrom = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
+  const active = media.find((m) => m.id === activeId) ?? media[0];
+  const editItem = media.find((m) => m.id === editingId);
 
   const cleanup = () => media.forEach((m) => m.file && URL.revokeObjectURL(m.url));
-  const close = () => { cleanup(); onClose(); };
-  const add = (files: File[]) => { const r = validateFiles(files); setMedia((m) => [...m, ...r.ok.map(({ id, url, kind, file }) => ({ id, url, kind, file }))]); setErrors(r.errors); };
+  const close = () => { if (busy) return; cleanup(); onClose(); };
+  const add = (files: File[]) => {
+    const r = validateFiles(files);
+    setMedia((m) => [...m, ...r.ok.map(({ id, url, kind, file }) => ({ id, url, kind, file }))]);
+    if (r.ok.length) setActiveId(r.ok[0].id);
+    setErrors(r.errors);
+  };
+  const remove = (m: DraftMedia) => { if (m.file) URL.revokeObjectURL(m.url); setMedia((x) => x.filter((y) => y.id !== m.id)); };
   const drop = (to: number) => {
     const from = dragFrom.current; dragFrom.current = null;
     if (from === null || from === to) return;
     setMedia((m) => { const n = [...m]; n.splice(to, 0, n.splice(from, 1)[0]); return n; });
   };
+  const edited = (m: DraftMedia, next: Partial<DraftMedia>) => {
+    if (next.url && m.file) URL.revokeObjectURL(m.url);
+    setMedia((x) => x.map((y) => (y.id === m.id ? { ...y, ...next } : y)));
+    setEditingId(null);
+  };
   // A post may be text-only or media-only (like Facebook) — never empty.
   // …except a share, whose content is the original post: its commentary may be left blank.
-  const canPublish = (text.trim().length > 0 || media.length > 0 || !!editing?.isRepost) && !busy && !nobody;
+  const canPublish = (text.trim().length > 0 || media.length > 0 || !!editing?.isRepost) && !busy && !nobody && !needsGym;
+
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    if (menu) setMenu(null);
+    else close();
+  });
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const h = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", h);
+    return () => { window.removeEventListener("keydown", h); prev?.focus?.(); };
+  }, []);
+  // The caption grows with its text instead of scrolling.
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
 
   const publish = async () => {
     setBusy(true); setErrors([]);
@@ -76,63 +173,147 @@ export function Composer({ editing, onClose, onSave }: { editing: Post | null; o
       for (const m of media) {
         if (m.file) {
           const up = await uploadFile(m.file);
-          final.push({ id: m.id, kind: m.kind, url: up.url, file: up.file });
+          final.push({ id: m.id, kind: m.kind, url: up.url, file: up.file, trim: m.trim });
         } else {
           final.push({ id: m.id, kind: m.kind, url: m.url });
         }
       }
-      await onSave({ text: text.trim(), media: final, members: privacy === "members_only", privacy, followerIds: privacy === "only_followers" ? followerIds : [] });
+      await onSave({
+        text: text.trim(), media: final, members: privacy === "members_only", privacy, followerIds: privacy === "only_followers" ? followerIds : [],
+        ...(asGym ? {} : { taggedGym: gymId ? { id: gymId, name: gymName, avatarUrl: mediaUrl(gyms.find((g) => g.id === gymId)?.avatarUrl) } : editing?.taggedGym }),
+        // On an edit the list replaces the old one, so an emptied list is sent too.
+        ...(tagged.length || editing?.taggedUsers?.length ? { taggedUsers: tagged.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl })) } : {}),
+      });
       // Only now: if saving failed, the previews are still needed for another try.
       cleanup();
     } catch (e) { setErrors([e instanceof ApiError ? e.message : (e as Error).message || "Couldn't publish that post."]); setBusy(false); }
   };
 
+  const title = editing ? (editing.isRepost ? "Edit share" : "Edit post") : "Create post";
+  const name = asGym ? gymName || "Your gym" : me?.name || "You";
+  const pickFiles = () => fileRef.current?.click();
+  const dropFiles = { onDragOver: (e: React.DragEvent) => { e.preventDefault(); setOver(true); }, onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); } };
+
   return (
-    <Modal open title={editing ? (editing.isRepost ? "Edit share" : "Edit post") : "Create post"} onClose={close}
-      footer={<><MotionButton className={btnGhost} onClick={close} disabled={busy}><LuX size={17} />Cancel</MotionButton>
-        <MotionButton className={btnPrimary} disabled={!canPublish} onClick={publish}>{busy ? <><Loader2 size={16} className="animate-spin" />{editing ? "Saving…" : "Publishing…"}</> : editing ? "Save" : "Publish"}</MotionButton></>}>
-      <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={asGym ? "Share an update from your gym…" : "What's on your mind?"}
-        className="min-h-[110px] w-full resize-y rounded-[10px] border border-line px-3.5 py-3 outline-none focus:border-primary focus:ring-3 focus:ring-primary-50" />
-      {!editing?.isRepost && <div onClick={() => fileRef.current?.click()} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); add([...e.dataTransfer.files]); }}
-        className={`cursor-pointer rounded-xl border-[1.5px] border-dashed p-[18px] text-center text-muted ${over ? "border-primary bg-primary-50" : "border-[#c6c9dc] bg-background"}`}>
-        <ImageIcon className="mx-auto mb-1" />
-        <b className="text-primary-ink">Add photos / videos</b> or drag &amp; drop
-        <small className="mt-1 block">JPG, JPEG, PNG, WebP up to 10 MB · MP4, MOV up to 200 MB</small>
-        <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
-      </div>}
-      {errors.length > 0 && <p className={errorText}>{errors.join(" · ")}</p>}
-      {media.length > 0 && (
-        <div>
-          <p className="mb-2 text-xs text-muted">Drag to reorder — this is the order people will see. Each file gets its own link.</p>
-          <div className="grid grid-cols-4 gap-2.5">
-            {media.map((m, i) => (
-              <div key={m.id} draggable onDragStart={() => (dragFrom.current = i)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)} className="relative aspect-square cursor-grab overflow-hidden rounded-[10px] bg-neutral-800">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {m.kind === "image" ? <img src={m.url} alt="" className="h-full w-full object-cover" /> : <video src={m.url} muted className="h-full w-full object-cover" />}
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/65 px-[7px] py-0.5 text-[11px] font-bold text-white">{i + 1}</span>
-                {m.kind === "video" && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] text-white">Video</span>}
-                <button aria-label="Remove" onClick={() => { if (m.file) URL.revokeObjectURL(m.url); setMedia((x) => x.filter((y) => y.id !== m.id)); }}
-                  className="absolute right-1.5 top-1.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-black/65 text-white"><X size={12} /></button>
-              </div>
-            ))}
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}
+      className="fixed inset-0 z-40 grid place-items-center bg-[rgba(73,84,114,.5)] p-5"
+      onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <motion.div role="dialog" aria-modal aria-label={title}
+        initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 32 }}
+        className="flex max-h-[92vh] w-[560px] max-w-full flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-[19px] font-bold">{title}</h2>
+          <button onClick={close} disabled={busy} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-foreground hover:bg-background disabled:opacity-45"><X size={22} /></button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pb-4 pt-3.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="mr-1 flex min-w-0 items-center gap-2.5">
+              {asGym ? <Logo size={40} /> : <Avatar name={name} size={40} src={mediaUrl(me?.avatarUrl) || undefined} />}
+              <b className="truncate text-[16px]">{name}</b>
+            </div>
+            <ChipMenu label={PRIVACY_LABEL[privacy]} icon={<LuUsers size={16} />} tone="bg-background text-foreground hover:bg-line"
+              open={menu === "privacy"} onToggle={(o) => setMenu(o ? "privacy" : null)} value={privacy} onPick={setPrivacy}
+              options={(choices.includes(privacy) ? choices : [...choices, privacy]).map((p) => ({ value: p, label: PRIVACY_LABEL[p], hint: PRIVACY_HINT[p] }))} />
+            {asGym ? (
+              <span className="flex h-9 max-w-[220px] items-center gap-1.5 rounded-[10px] bg-primary-50 px-3 text-[14px] font-semibold text-primary-ink">
+                <LuDumbbell size={16} className="shrink-0" /><span className="truncate">{gymName || "This gym"}</span>
+              </span>
+            ) : gyms.length > 0 && (
+              <ChipMenu label={gymName || "Choose gym"} icon={<LuDumbbell size={16} className="shrink-0" />} tone="bg-primary-50 text-primary-ink hover:bg-primary/20"
+                open={menu === "gym"} onToggle={(o) => setMenu(o ? "gym" : null)} value={gymId} onPick={setGymId}
+                options={gyms.map((g) => ({ value: g.id, label: g.name, hint: g.isOwner ? "Owner" : g.role || undefined }))} />
+            )}
           </div>
+          {!asGym && !editing?.isRepost && (gyms.length === 0
+            ? <p className={`${hint} -mt-1`}>Posts are shared with a gym. <Link href="/gyms" className="font-semibold text-primary-ink underline">Join a gym to post</Link></p>
+            : !gymId && <p className={`${hint} -mt-1`}>Choose the gym this post is for.</p>)}
+
+          <textarea ref={captionRef} autoFocus rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a caption…" aria-label="Caption"
+            className="max-h-[40vh] w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-muted" />
+
+          {!editing?.isRepost && <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />}
+          {!editing?.isRepost && (active ? (
+            <div {...dropFiles} className={`relative overflow-hidden rounded-2xl bg-neutral-900 ${over ? "ring-3 ring-primary" : ""}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {active.kind === "image" ? <img src={active.url} alt="" className="max-h-[420px] min-h-[200px] w-full object-cover" />
+                : <VideoPreview url={active.url} trim={active.trim} className="max-h-[420px] min-h-[200px] w-full object-cover" />}
+              {active.trim && <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-semibold text-white">Trimmed {trimLabel(active.trim)}</span>}
+              <button aria-label="Remove" onClick={() => remove(active)} className={`${roundOnMedia} absolute right-3 top-3`}><X size={18} /></button>
+              <div className="absolute bottom-3 left-3 flex gap-2">
+                {active.file && <button aria-label={active.kind === "image" ? "Edit photo" : "Trim video"} title={active.kind === "image" ? "Edit photo" : "Trim video"} onClick={() => setEditingId(active.id)} className={roundOnMedia}><LuSlidersHorizontal size={18} /></button>}
+                <button aria-label="Add photos or videos" title="Add photos or videos" onClick={pickFiles} className={roundOnMedia}><LuImagePlus size={18} /></button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={pickFiles} {...dropFiles}
+              className={`rounded-2xl border-[1.5px] border-dashed p-[18px] text-center text-muted ${over ? "border-primary bg-primary-50" : "border-[#c6c9dc] bg-background"}`}>
+              <LuImagePlus size={22} className="mx-auto mb-1" />
+              <b className="text-primary-ink">Add photos / videos</b> or drag &amp; drop
+              <small className="mt-1 block">JPG, JPEG, PNG, WebP up to 10 MB · MP4, MOV up to 200 MB</small>
+            </button>
+          ))}
+          {media.length > 1 && (
+            <div>
+              <ul aria-label="Photos and videos" className="flex gap-2 overflow-x-auto pb-1">
+                {media.map((m, i) => (
+                  <li key={m.id} draggable onDragStart={() => (dragFrom.current = i)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)}
+                    className={`relative h-[76px] w-[76px] shrink-0 cursor-grab overflow-hidden rounded-xl bg-neutral-800 ${m.id === active?.id ? "ring-3 ring-primary ring-offset-1" : ""}`}>
+                    <button aria-label={`Show item ${i + 1}`} onClick={() => setActiveId(m.id)} className="block h-full w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {m.kind === "image" ? <img src={m.url} alt="" className="h-full w-full object-cover" /> : <video src={m.url} muted preload="metadata" className="h-full w-full object-cover" />}
+                    </button>
+                    <span className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/65 px-1.5 text-[11px] font-bold text-white">{i + 1}</span>
+                    <button aria-label={`Remove item ${i + 1}`} onClick={() => remove(m)} className={`${roundOnThumb} absolute right-1 top-1`}><X size={12} /></button>
+                    {m.file && <button aria-label={m.kind === "image" ? `Edit photo ${i + 1}` : `Trim video ${i + 1}`} onClick={() => setEditingId(m.id)} className={`${roundOnThumb} absolute bottom-1 left-1`}><LuSlidersHorizontal size={12} /></button>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs text-muted">Drag to reorder — this is the order people will see. Each file gets its own link.</p>
+            </div>
+          )}
+
+          {privacy === "only_followers" && (
+            <div className="rounded-xl bg-background p-3">
+              <FollowerPicker compact title="Who will see it" value={followerIds} onChange={setFollowerIds} disabled={busy} />
+              {nobody && <p className={hint}>Pick at least one follower.</p>}
+            </div>
+          )}
+
+          {tagged.length > 0 && (
+            <ul aria-label="Tagged people" className="flex flex-wrap items-center gap-1.5">
+              <li className="text-[13px] text-muted">With</li>
+              {tagged.map((p) => (
+                <li key={p.id} className="flex items-center gap-1.5 rounded-full bg-background py-1 pl-1 pr-2 text-[13px] font-semibold">
+                  <Avatar name={p.name} size={22} src={mediaUrl(p.avatarUrl) || undefined} />
+                  {p.name}
+                  <button aria-label={`Remove ${p.name}`} onClick={() => setTagged((l) => l.filter((x) => x.id !== p.id))} className="rounded-full p-0.5 text-muted hover:bg-line hover:text-foreground"><X size={13} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {errors.length > 0 && <p className={errorText}>{errors.join(" · ")}</p>}
         </div>
-      )}
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor="privacy" className="font-semibold">Who can see this?</label>
-        <select id="privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value as PostPrivacy)} className="rounded-[10px] border border-line bg-surface px-3 py-2">
-          {(choices.includes(privacy) ? choices : [...choices, privacy]).map((p) => <option key={p} value={p}>{PRIVACY_LABEL[p]}</option>)}
-        </select>
-      </div>
-      <p className={`${hint} -mt-2 text-right`}>{PRIVACY_HINT[privacy]}</p>
-      {privacy === "only_followers" && (
-        <div>
-          <FollowerPicker compact title="Who will see it" value={followerIds} onChange={setFollowerIds} disabled={busy} />
-          {nobody && <p className={hint}>Pick at least one follower.</p>}
+
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+          <button onClick={() => setTagging(true)} disabled={busy} aria-label="Add people" title="Add people"
+            className="relative grid h-10 w-10 place-items-center rounded-full bg-background text-foreground hover:bg-line disabled:opacity-45">
+            <LuUserPlus size={19} />
+            {tagged.length > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-on-primary">{tagged.length}</span>}
+          </button>
+          <MotionButton className={`${btnPrimary} min-w-[100px]`} disabled={!canPublish} onClick={publish}>
+            {busy ? <><Loader2 size={16} className="animate-spin" />{editing ? "Saving…" : "Posting…"}</> : editing ? "Save" : "Post"}
+          </MotionButton>
         </div>
+      </motion.div>
+
+      {editItem?.file && (
+        <MediaEditor item={{ kind: editItem.kind, url: editItem.url, file: editItem.file, trim: editItem.trim }} onCancel={() => setEditingId(null)}
+          onImage={({ url, file }) => edited(editItem, { url, file })} onTrim={(trim) => edited(editItem, { trim })} />
       )}
-    </Modal>
+      {tagging && <TagPeople value={tagged} onChange={setTagged} onClose={() => setTagging(false)} />}
+    </motion.div>
   );
 }
 

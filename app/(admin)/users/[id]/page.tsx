@@ -8,7 +8,7 @@ export const metadata = { title: "Profile · manygym" };
 // what a viewer may see is decided by the server (private profiles and blocks answer 403).
 export default function Page() {
   return (
-    <Suspense fallback={<div className={`${card} h-[400px] animate-pulse`} />}>
+    <Suspense fallback={<div className={`${card} mx-auto h-[400px] max-w-[1120px] animate-pulse`} />}>
       <UserProfile />
     </Suspense>
   );

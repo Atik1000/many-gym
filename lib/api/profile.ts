@@ -78,6 +78,8 @@ export interface DetailsAboutYou {
 
 export interface About {
   user_id: string;
+  /** The handle shown as @username, or null when the person has none. */
+  username: string | null;
   first_name: string;
   last_name: string;
   avatar_url: string | null;
@@ -119,6 +121,7 @@ function normalise(raw: unknown): About {
   const details = obj(o.details_about_you);
   return {
     user_id: String(o.user_id ?? ""),
+    username: text(o.username),
     first_name: String(o.first_name ?? ""),
     last_name: String(o.last_name ?? ""),
     avatar_url: text(o.avatar_url),
@@ -154,6 +157,44 @@ export const patchMyAbout = async (patch: AboutPatch) => normalise(await request
  */
 export const userAbout = async (userId: string, signal?: AbortSignal) =>
   normalise(await request<unknown>("GET", `/api/v1/users/${enc(userId)}/profile/about/`, { signal }));
+
+// ---------------------------------------------------------------- a person's gyms and media
+
+/** A gym someone belongs to, from `GET /users/{id}/gyms/`. `memberSince` is YYYY-MM-DD. */
+export type UserGym = { id: string; name: string; avatarUrl: string | null; coverUrl: string | null; role: string; memberSince: string | null };
+
+/** The gyms a person owns, works at or is a member of. 403 → private profile you don't follow. */
+export async function userGyms(userId: string, signal?: AbortSignal): Promise<UserGym[]> {
+  const raw = await request<unknown>("GET", `/api/v1/users/${enc(userId)}/gyms/`, { signal });
+  const rows = Array.isArray(raw) ? raw : ((raw as { results?: unknown[] } | null)?.results ?? []);
+  return (rows as Record<string, unknown>[]).map((g) => ({
+    id: String(g.gym_id ?? g.id ?? ""),
+    name: String(g.name ?? ""),
+    avatarUrl: typeof g.avatar_url === "string" ? g.avatar_url : null,
+    coverUrl: typeof g.cover_url === "string" ? g.cover_url : null,
+    role: String(g.role ?? ""),
+    memberSince: typeof g.member_since === "string" ? g.member_since : null,
+  })).filter((g) => g.id);
+}
+
+export type UserMediaItem = { id: string; url: string; thumbnailUrl: string | null; kind: "image" | "video"; durationSeconds: number | null; postId: string };
+export type UserMediaPage = { count: number; hasMore: boolean; items: UserMediaItem[] };
+
+/** One page of a person's photos and videos from their posts, newest first; `kind` limits it to one. */
+export async function userMedia(userId: string, q: { kind?: "image" | "video"; page?: number; pageSize?: number } = {}, signal?: AbortSignal): Promise<UserMediaPage> {
+  const raw = await request<{ count?: number; next?: string | null; results?: Record<string, unknown>[] }>("GET", `/api/v1/users/${enc(userId)}/media/`, {
+    query: { type: q.kind === "image" ? "photo" : q.kind, page: q.page ?? 1, page_size: q.pageSize ?? 20 }, signal,
+  });
+  const items = (raw?.results ?? []).map((m) => ({
+    id: String(m.id ?? ""),
+    url: String(m.url ?? ""),
+    thumbnailUrl: typeof m.thumbnail_url === "string" ? m.thumbnail_url : null,
+    kind: m.media_type === "video" ? ("video" as const) : ("image" as const),
+    durationSeconds: typeof m.duration_seconds === "number" ? m.duration_seconds : null,
+    postId: String(m.post_id ?? ""),
+  })).filter((m) => m.url);
+  return { count: Number(raw?.count) || items.length, hasMore: !!raw?.next, items };
+}
 
 // ---------------------------------------------------------------- profile picture & cover photo
 

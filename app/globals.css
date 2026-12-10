@@ -127,4 +127,9 @@ div.absolute.shadow-xl { animation: pop .14s ease-out; transform-origin: top rig
 @media (min-width: 64rem) {
   .page-shell { padding-left: 84px; }
   .page-column { max-width: min(1240px, calc(100% - 392px)); }
+  /* the personal section's 84px rail never opens wider, so the column can use the whole width beside it */
+  .page-shell:has(> aside[data-rail]) .page-column { max-width: min(1240px, 100%); }
+  /* pages without a sidebar (Messages) take the full width */
+  .page-shell:not(:has(> aside)) { padding-left: 0; }
+  .page-shell:not(:has(> aside)) .page-column { max-width: 1240px; }
 }

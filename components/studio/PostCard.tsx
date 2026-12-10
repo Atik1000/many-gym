@@ -65,6 +65,21 @@ const ownerOf = (p: Post) =>
     ? { kind: "user" as const, id: p.author?.userId ?? "", name: p.author?.name || "Someone", avatar: p.author?.avatarUrl ?? "" }
     : { kind: "gym" as const, id: p.gym?.id ?? "", name: p.gym?.name || p.author?.name || "A gym", avatar: p.gym?.avatarUrl ?? "" };
 
+/** "with Maya and 2 others at MMA Gym" — the people and gym tagged on a post. */
+function Tags({ post }: { post: Post }) {
+  const people = post.taggedUsers ?? [];
+  const gym = post.taggedGym;
+  if (!people.length && !gym) return null;
+  const person = (u: (typeof people)[number]) => <Link key={u.id} href={`/users/${u.id}`} className="font-semibold text-foreground hover:underline">{u.name}</Link>;
+  const rest = people.length - 1;
+  return (
+    <span className="text-[15px] font-normal text-muted">
+      {people.length > 0 && <>with {person(people[0])}{rest > 0 && <> and <span title={people.slice(1).map((u) => u.name).join(", ")} className="font-semibold text-foreground">{rest} {rest === 1 ? "other" : "others"}</span></>}</>}
+      {gym && <>{people.length > 0 && " "}at <Link href={`/gyms/${gym.id}`} className="font-semibold text-foreground hover:underline">{gym.name || "a gym"}</Link></>}
+    </span>
+  );
+}
+
 /** The original inside a share. */
 function SourcePost({ post }: { post: Post }) {
   const owner = ownerOf(post);
@@ -172,6 +187,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
                 ? <Link href={owner.kind === "gym" ? `/gyms/${owner.id}` : `/users/${owner.id}`} className="truncate hover:underline">{owner.name}</Link>
                 : <span className="truncate">{owner.name}</span>}
             {post.isRepost && <span className="inline-flex items-center gap-1 text-[13px] font-normal text-muted"><LuRepeat2 size={14} />shared a post</span>}
+            <Tags post={post} />
           </b>
           <small className="flex flex-wrap items-center gap-x-1.5 text-[14px] text-muted">
             {/* A gym post names the person who wrote it; a personal post's author is already the title. */}

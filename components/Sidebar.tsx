@@ -147,11 +147,40 @@ function NavContent({ group, onNavigate, collapsed, onToggle }: { group: string;
   );
 }
 
+/**
+ * The personal (user) section's rail: icon above label, no title or collapse button — the logo lives in the navbar.
+ * Messages has no sidebar at all; the menu button still opens the drawer there on small screens.
+ */
+function Rail() {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { user } = useAuth();
+  const items = PERSONAL_NAV.map((n) => (n.href === "/users/me" ? { ...n, href: user ? `/users/${user.id}` : "/settings" } : n));
+  return (
+    <aside data-rail aria-label="Menu" className="fixed left-0 top-[60px] z-30 hidden h-[calc(100vh-60px)] w-[84px] flex-col items-center gap-2 border-r border-line bg-surface px-2 pt-5 lg:flex">
+      <nav aria-label="Sections" className="flex w-full flex-col gap-2">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const on = item.ready && isCurrent(item.href, pathname, params);
+          const cls = `flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-center text-[12px] leading-tight transition-colors ${on ? "bg-primary-50 font-semibold" : "font-medium hover:bg-background"} ${item.ready ? "" : "cursor-not-allowed opacity-50"}`;
+          const inner = <><Icon size={22} strokeWidth={on ? 2 : 1.75} /><span>{item.label}</span></>;
+          return item.ready
+            ? <Link key={item.label} href={item.href} aria-current={on ? "page" : undefined} className={cls}>{inner}</Link>
+            : <span key={item.label} aria-disabled title={`${item.label} · coming soon`} className={cls}>{inner}</span>;
+        })}
+      </nav>
+    </aside>
+  );
+}
+
 export const NAV_EVENT = "manygym:nav";
 
 export default function Sidebar() {
   const [open, setOpen] = useState(false);
   const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
+  const { personal } = useAuth();
+  const pathname = usePathname();
+  const bare = pathname === "/messages" || pathname.startsWith("/messages/");
   // the top bar's menu button (phones/tablets) asks for the drawer through a window event
   useEffect(() => {
     const toggle = () => setOpen((v) => !v);
@@ -166,10 +195,10 @@ export default function Sidebar() {
   }, [open]);
   return (
     <>
-      <motion.aside initial={false} animate={{ width: collapsed ? 84 : 280 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
+      {bare ? null : personal ? <Rail /> : <motion.aside initial={false} animate={{ width: collapsed ? 84 : 280 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
         className="fixed left-0 top-[60px] z-30 hidden h-[calc(100vh-60px)] flex-col gap-6 overflow-hidden bg-surface px-4 pb-4 pt-6 lg:flex">
         <NavContent group="desktop" collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
-      </motion.aside>
+      </motion.aside>}
       <AnimatePresence>
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden">

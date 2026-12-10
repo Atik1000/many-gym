@@ -6,7 +6,13 @@ export type PostMedia = {
   kind: "image" | "video";
   /** The picked file, held until the post is created and uploaded as multipart. Not persisted. */
   file?: File;
+  /** The part of a picked video to keep, in seconds. Sent as `trim_start_seconds` / `trim_end_seconds`. */
+  trim?: { start: number; end: number };
+  /** A video's length in seconds, as the server measured it (after any trim). */
+  durationSeconds?: number;
 };
+/** Someone tagged in a post with "Add people". */
+export type TaggedPerson = { id: string; name: string; avatarUrl: string };
 export type PostComment = { id: string; author: string; text: string; createdAt: string };
 
 /**
@@ -43,6 +49,10 @@ export type Post = {
   ownerType?: "user" | "gym";
   /** The gym whose page this is on — absent for a personal post. */
   gym?: { id: string; name: string; avatarUrl: string };
+  /** The gym a personal post is about (`tagged_gym`). The post stays the person's own. */
+  taggedGym?: { id: string; name: string; avatarUrl: string } | null;
+  /** People tagged with "Add people" — always people the author follows. */
+  taggedUsers?: TaggedPerson[];
   media: PostMedia[]; // order matters — admins can re-arrange it
   /** Full visibility. `members` below is kept in step with it for older call sites. */
   privacy?: PostPrivacy;
