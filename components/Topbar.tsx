@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { HOME, PERSONAL_HOME } from "@/lib/nav";
@@ -16,6 +16,7 @@ import { LuArrowLeft, LuBuilding2, LuCheck, LuChevronRight, LuDumbbell, LuHouse,
 import Notifications from "@/components/shell/Notifications";
 import { MotionButton } from "@/components/ui/Motion";
 import { NAV_EVENT } from "@/components/Sidebar";
+import SearchBox from "@/components/search/SearchBox";
 
 export default function Topbar() {
   const [gym] = useGym();
@@ -50,11 +51,28 @@ export default function Topbar() {
   const unread = useSyncExternalStore(subscribeUnreadConversations, readUnreadConversations, () => 0);
   useUnreadTitle(unread);
   const home = personal ? PERSONAL_HOME : HOME;
+  // Search opens a window under the navbar instead of a page; it closes on Escape, a click away or a new page.
+  const [searching, setSearching] = useState(false);
+  const [searchedAt, setSearchedAt] = useState(pathname);
+  if (searchedAt !== pathname) { setSearchedAt(pathname); setSearching(false); }
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!searching) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setSearching(false); searchBtn.current?.focus(); } };
+    const away = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!searchRef.current?.contains(t) && !searchBtn.current?.contains(t)) setSearching(false);
+    };
+    window.addEventListener("keydown", key);
+    document.addEventListener("mousedown", away);
+    return () => { window.removeEventListener("keydown", key); document.removeEventListener("mousedown", away); };
+  }, [searching]);
   const tabs: { href: string; label: string; icon: IconType; match: string[] }[] = [
     { href: home, label: "Home", icon: LuHouse, match: [home] },
     { href: "/messages", label: "Messages", icon: LuMessageCircle, match: ["/messages"] },
     { href: "/search", label: "Search", icon: LuSearch, match: ["/search", "/find-people"] },
-    { href: "/gyms", label: "My Gyms", icon: LuDumbbell, match: ["/gyms"] },
+    { href: "/my-gyms", label: "My Gyms", icon: LuDumbbell, match: ["/my-gyms"] },
   ];
   const ownProfile = (size: number) => (
     <button role="menuitem" disabled={switching} onClick={() => void goPersonal()} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-background disabled:opacity-60">
@@ -77,10 +95,22 @@ export default function Topbar() {
       {/* The same four destinations in the gym panel and the personal app; only where Home lands differs. */}
       <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3 lg:gap-10">
         {tabs.map(({ href, label, icon: Icon, match }) => {
-          const on = match.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+          const isSearch = href === "/search";
+          const here = match.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+          // While the search window is open, Search is the highlighted tab.
+          const on = isSearch ? searching || here : !searching && here;
+          const tabClass = `relative flex min-w-[44px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-foreground transition-colors sm:min-w-[76px] sm:px-3 ${on ? "" : "hover:bg-background"}`;
+          if (isSearch) {
+            return (
+              <button key={label} ref={searchBtn} type="button" aria-label={label} aria-expanded={searching} aria-controls="navbar-search" onClick={() => setSearching((v) => !v)} className={tabClass}>
+                {on && <span aria-hidden className="absolute inset-x-2 -bottom-[7px] h-[3px] rounded-full bg-primary" />}
+                <Icon size={22} strokeWidth={on ? 2.2 : 1.8} />
+                <span className={`hidden text-[13px] leading-4 sm:block ${on ? "font-bold" : "font-semibold"}`}>{label}</span>
+              </button>
+            );
+          }
           return (
-            <Link key={label} href={href} aria-label={label} aria-current={on ? "page" : undefined}
-              className={`relative flex min-w-[44px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-foreground transition-colors sm:min-w-[76px] sm:px-3 ${on ? "" : "hover:bg-background"}`}>
+            <Link key={label} href={href} aria-label={label} aria-current={on ? "page" : undefined} className={tabClass}>
               {on && <span aria-hidden className="absolute inset-x-2 -bottom-[7px] h-[3px] rounded-full bg-primary" />}
               <span className="relative">
                 <Icon size={22} strokeWidth={on ? 2.2 : 1.8} />
@@ -96,6 +126,12 @@ export default function Topbar() {
           );
         })}
       </nav>
+      {searching && (
+        <div ref={searchRef} id="navbar-search" role="dialog" aria-label="Search"
+          className="absolute inset-x-0 top-full z-40 border-b border-line bg-surface p-3 shadow-xl sm:inset-x-auto sm:left-1/2 sm:mt-2 sm:w-[460px] sm:-translate-x-1/2 sm:rounded-2xl sm:border">
+          <SearchBox variant="panel" autoFocus onDone={() => setSearching(false)} />
+        </div>
+      )}
       <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
       <Notifications />
       <div className="relative">

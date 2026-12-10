@@ -16,9 +16,11 @@ import { switchAccount } from "@/lib/auth";
 import { HOME } from "@/lib/nav";
 import { card } from "@/lib/ui";
 
-type Art = { cover: string | null; logo: string | null };
+export type GymArt = { cover: string | null; logo: string | null };
+type Art = GymArt;
 const artCache = new Map<string, Promise<Art>>();
-const artOf = (id: string) => {
+/** A gym's cover and logo from its public page, fetched once per gym per visit. */
+export const artOf = (id: string) => {
   let p = artCache.get(id);
   if (!p) {
     p = publicGym(id).then((g) => ({ cover: mediaUrl(g.cover_photo_url) || null, logo: mediaUrl(g.profile_picture_url) || null }), () => ({ cover: null, logo: null }));

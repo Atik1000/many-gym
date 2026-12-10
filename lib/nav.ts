@@ -36,18 +36,18 @@ export const PERSONAL_HOME = "/feed";
 /**
  * The menu a person without a gym sees. Home (the feed), Messages and Search live in the top navbar.
  * `/users/me` is resolved to the signed-in person's own profile by the sidebar.
- * My Routine has no page yet: the API has no "my routines" endpoint (only per-member, gym-scoped ones).
+ * My Routine shows the person's workout and diet plans, per gym.
  */
 export const PERSONAL_NAV: NavItem[] = [
   { href: "/users/me", label: "Profile", icon: ProfileIcon, ready: true },
-  { href: "/my-routine", label: "My Routine", icon: MyRoutineIcon, ready: false },
-  { href: "/search?tab=people", label: "People", icon: PeopleIcon, ready: true },
+  { href: "/my-routine", label: "My Routine", icon: MyRoutineIcon, ready: true },
+  { href: "/connections", label: "People", icon: PeopleIcon, ready: true },
   { href: "/gyms", label: "Find Gyms", icon: FindGymsIcon, ready: true },
 ];
 
 /** Every route that works without a gym. The single source of truth for the gate in AuthProvider. */
-export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/connections", "/moments", "/users", "/messages", "/settings", "/create-gym", "/my-diet"];
+export const PERSONAL_PATHS = ["/feed", "/search", "/gyms", "/find-people", "/connections", "/moments", "/users", "/messages", "/settings", "/create-gym", "/my-diet", "/my-routine", "/my-gyms"];
 export const isPersonalPath = (pathname: string) => PERSONAL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 // pages reachable without a sidebar entry still need a title for the sidebar header
-export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/messages": "Messages", "/find-people": "People", "/connections": "People", "/moments": "Moments", "/my-diet": "My Diet Plan" };
+export const EXTRA_TITLES: Record<string, string> = { "/trainers": "Trainers", "/settings": "Account Settings", "/users": "Profile", "/feed": "Feed", "/create-gym": "Create a gym", "/search": "Search", "/messages": "Messages", "/find-people": "People", "/connections": "People", "/moments": "Moments", "/my-diet": "My Diet Plan", "/my-routine": "My Routine", "/my-gyms": "My Gyms" };
