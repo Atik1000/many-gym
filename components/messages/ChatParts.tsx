@@ -72,11 +72,11 @@ export function NewMessageButton({ m, className }: { m: Messaging; className: st
 // ---------------------------------------------------------------- conversation list
 
 type View = "chats" | "followers" | "following";
-const VIEWS: [View, string][] = [["chats", "Chats"], ["followers", "Followers"], ["following", "Following"]];
 
 /**
- * Chats, plus the two lists of people a chat can be started with: who follows this inbox's owner (the gym, or
- * the person) and who they follow. Picking someone opens the conversation with them, creating it if needed.
+ * The chats. There are no Chats / Followers / Following tabs: an empty inbox offers "Message a follower", which
+ * shows who follows this inbox's owner (the gym, or the person); picking someone opens the conversation with
+ * them, creating it if needed, and "Back to chats" returns.
  */
 export function ConversationList({ m, compact = false, onPick }: { m: Messaging; compact?: boolean; onPick?: (c: Conversation) => void }) {
   const [query, setQuery] = useState("");
@@ -133,14 +133,11 @@ export function ConversationList({ m, compact = false, onPick }: { m: Messaging;
           </div>
         )}
         {view === "chats" && <FolderPicker m={m} />}
-        <div role="tablist" aria-label="Show" className="mt-2 flex border-b border-line">
-          {VIEWS.map(([v, text]) => (
-            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-              className={`-mb-px flex-1 border-b-2 px-1 py-2 text-[13px] font-semibold ${view === v ? "border-primary text-primary-ink" : "border-transparent text-muted hover:text-foreground"}`}>
-              {text}{v === "chats" && m.unread > 0 && <span className="ml-1.5 rounded-full bg-bad px-1.5 py-0.5 text-[10px] font-bold text-white">{m.unread}</span>}
-            </button>
-          ))}
-        </div>
+        {view !== "chats" && (
+          <button onClick={() => setView("chats")} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-foreground">
+            <LuArrowLeft size={15} />Back to chats
+          </button>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1">
@@ -391,12 +388,17 @@ function dayLabel(t: number, now = Date.now()): string {
 function MomentReplyCard({ moment, mine }: { moment: MomentReply; mine: boolean }) {
   const still = mediaUrl(moment.thumbnailUrl || moment.mediaUrl);
   const video = /\.(mp4|mov|webm)(\?|$)/i.test(still);
+  // A moment expires or is deleted, and its file goes with it: show a plain tile, not a broken image.
+  const [gone, setGone] = useState(false);
+  const tile = "h-12 w-16 shrink-0 rounded-lg bg-black object-cover";
   return (
     <span className={`mb-1.5 flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left ${mine ? "bg-on-primary/[.07]" : "bg-surface"}`}>
-      {still && (video
-        ? <video src={still} muted playsInline preload="metadata" className="h-12 w-16 shrink-0 rounded-lg bg-black object-cover" />
-        // eslint-disable-next-line @next/next/no-img-element
-        : <img src={still} alt="" loading="lazy" className="h-12 w-16 shrink-0 rounded-lg bg-black object-cover" />)}
+      {still && (gone
+        ? <span title="This moment is no longer available" className={`grid h-12 w-16 shrink-0 place-items-center rounded-lg ${mine ? "bg-on-primary/10" : "bg-background"}`}><LuCircleDashed size={18} className="opacity-60" /></span>
+        : video
+          ? <video src={still} muted playsInline preload="metadata" onError={() => setGone(true)} className={tile} />
+          // eslint-disable-next-line @next/next/no-img-element
+          : <img src={still} alt="" loading="lazy" onError={() => setGone(true)} className={tile} />)}
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold opacity-80"><LuCircleDashed size={13} />{mine ? "Replied to a moment" : "Replied to your moment"}</span>
         {moment.caption && <span className="block truncate text-[13px] opacity-80">{moment.caption}</span>}

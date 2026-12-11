@@ -18,7 +18,7 @@
 import FollowerPicker from "@/components/people/FollowerPicker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IconType } from "react-icons";
-import { LuArrowLeft, LuCrop, LuDumbbell, LuImage, LuLoaderCircle, LuMinus, LuPlus, LuRotateCw, LuSettings2, LuTrash2, LuType, LuClock3 } from "react-icons/lu";
+import { LuArrowLeft, LuCrop, LuDumbbell, LuImage, LuLoaderCircle, LuMinus, LuPlus, LuRotateCw, LuSettings2, LuTrash2, LuType, LuClock3, LuPencil, LuX } from "react-icons/lu";
 import { useAuth } from "@/components/AuthProvider";
 import { Avatar } from "@/components/ui/parts";
 import { useToast } from "@/components/ui/Toast";
@@ -303,9 +303,14 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
     setStickers((l) => [...l, { id, kind: "text", text: "", x: 0.5, y: 0.4, color: "#ffffff" }]);
     setEditing(id); setCropping(false);
   };
+  /** Adds the time, or takes it off again when it is already there. */
   const addTime = () => {
-    setStickers((l) => (l.some((s) => s.kind === "time") ? l : [...l, { id: sid(), kind: "time", text: stamp(), x: 0.5, y: 0.14, color: "#121612" }]));
+    setStickers((l) => (l.some((s) => s.kind === "time") ? l.filter((s) => s.kind !== "time") : [...l, { id: sid(), kind: "time", text: stamp(), x: 0.5, y: 0.14, color: "#121612" }]));
     setCropping(false);
+  };
+  const removeSticker = (id: string) => {
+    setStickers((l) => l.filter((x) => x.id !== id));
+    setEditing((e) => (e === id ? null : e));
   };
   const editingSticker = stickers.find((s) => s.id === editing);
   const chooseFile = () => fileRef.current?.click();
@@ -313,7 +318,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
   type ToolId = "text" | "time" | "crop" | "rotate" | "replace" | "settings";
   const tools: { id: ToolId; label: string; icon: IconType; on?: boolean; photoOnly?: boolean }[] = [
     { id: "text", label: "Add text", icon: LuType, photoOnly: true },
-    { id: "time", label: "Add time", icon: LuClock3, photoOnly: true, on: stickers.some((s) => s.kind === "time") },
+    { id: "time", label: stickers.some((s) => s.kind === "time") ? "Remove time" : "Add time", icon: LuClock3, photoOnly: true, on: stickers.some((s) => s.kind === "time") },
     { id: "crop", label: "Crop", icon: LuCrop, photoOnly: true, on: cropping },
     { id: "rotate", label: "Rotate", icon: LuRotateCw, photoOnly: true },
     { id: "replace", label: "Replace media", icon: LuImage },
@@ -341,8 +346,8 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
         <span title={myName}><Avatar name={myName} size={34} src={mediaUrl(me?.avatarUrl)} /></span>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-4 py-5 lg:flex-row lg:items-center lg:gap-10">
-        <div className="flex flex-col items-center gap-3">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-4 py-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:content-center lg:gap-10">
+        <div className="flex flex-col items-center gap-3 lg:col-start-2">
           {/* the 9:16 frame */}
           <div ref={frameRef} className="relative aspect-[9/16] h-[min(62vh,620px)] touch-none select-none overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/25"
             style={{ background: bg }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }}>
@@ -386,12 +391,21 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
                     className="absolute z-10 w-[85%] -translate-x-1/2 -translate-y-1/2 resize-none bg-transparent text-center font-bold outline-none placeholder:text-white/60 [field-sizing:content] [text-shadow:0_1px_4px_rgba(0,0,0,.45)]" />
                 );
               }
+              const badge = "grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white shadow ring-1 ring-white/30 hover:bg-black/90";
               return (
-                <button key={s.id} type="button" aria-label={s.kind === "time" ? `Time ${s.text}, drag to move` : `Text: ${s.text}. Drag to move, tap to edit`}
-                  onPointerDown={(e) => onDown(e, s.id)} style={style}
-                  className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-grab whitespace-pre text-center font-bold leading-[1.2] active:cursor-grabbing ${s.kind === "time" ? "rounded-full bg-white/90 px-[.55em] py-[.35em] !text-[#121612]" : "[text-shadow:0_1px_4px_rgba(0,0,0,.45)]"}`}>
-                  {s.text}
-                </button>
+                <div key={s.id} style={{ left: style.left, top: style.top }} className="absolute z-10 -translate-x-1/2 -translate-y-1/2">
+                  <button type="button" aria-label={s.kind === "time" ? `Time ${s.text}, drag to move` : `Text: ${s.text}. Drag to move, tap to edit`}
+                    onPointerDown={(e) => onDown(e, s.id)} style={{ fontSize: style.fontSize, color: style.color }}
+                    className={`block cursor-grab whitespace-pre text-center font-bold leading-[1.2] active:cursor-grabbing ${s.kind === "time" ? "rounded-full bg-white/90 px-[.55em] py-[.35em] !text-[#121612]" : "[text-shadow:0_1px_4px_rgba(0,0,0,.45)]"}`}>
+                    {s.text}
+                  </button>
+                  {!busy && (
+                    <span className="absolute -right-3 -top-3 flex gap-1">
+                      {s.kind === "text" && <button type="button" aria-label="Edit text" title="Edit text" onClick={() => { setEditing(s.id); setCropping(false); }} className={badge}><LuPencil size={12} /></button>}
+                      <button type="button" aria-label={s.kind === "time" ? "Remove time" : "Delete text"} title={s.kind === "time" ? "Remove time" : "Delete text"} onClick={() => removeSticker(s.id)} className={badge}><LuX size={13} /></button>
+                    </span>
+                  )}
+                </div>
               );
             })}
             {picked && !busy && <button type="button" onClick={clearFile} aria-label="Remove media" className="absolute right-2 top-2 z-20 grid h-8 w-8 place-items-center rounded-full bg-black/55 hover:bg-black/70"><LuTrash2 size={15} /></button>}
@@ -404,7 +418,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
                 <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={editingSticker.color === c} onClick={() => setStickers((l) => l.map((x) => (x.id === editingSticker.id ? { ...x, color: c } : x)))}
                   className={`h-6 w-6 rounded-full ring-offset-2 ring-offset-[#1c1640] ${editingSticker.color === c ? "ring-2 ring-white" : "ring-1 ring-white/30"}`} style={{ background: c }} />
               ))}
-              <button type="button" onClick={() => setStickers((l) => l.filter((x) => x.id !== editingSticker.id))} className="ml-2 rounded-full px-2.5 py-1 text-[13px] text-white/80 hover:bg-white/10">Delete</button>
+              <button type="button" onClick={() => removeSticker(editingSticker.id)} className="ml-2 rounded-full px-2.5 py-1 text-[13px] text-white/80 hover:bg-white/10">Delete</button>
               <button type="button" onClick={stopEditing} className="rounded-full bg-white px-3 py-1 text-[13px] font-semibold text-[#121612]">Done</button>
             </div>
           ) : (
@@ -419,7 +433,7 @@ export default function StoryComposer({ sourcePost = null, onClose, onCreated }:
         </div>
 
         {/* tools, and the settings panel under them */}
-        <div className="flex w-full max-w-[340px] flex-col gap-3 lg:w-[230px]">
+        <div className="flex w-full max-w-[340px] flex-col gap-3 lg:col-start-3 lg:w-[230px] lg:justify-self-start">
           <div role="toolbar" aria-label="Edit moment" className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-white/[.07] p-2 backdrop-blur-md lg:grid-cols-1">
             {tools.map((t) => {
               const Icon = t.icon;
