@@ -330,7 +330,7 @@ export default function UserProfile() {
             {TABS.map(([k, label]) => (
               <button key={k} id={`profile-tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls="profile-panel" tabIndex={tab === k ? 0 : -1}
                 onClick={() => tab !== k && goTab(k)}
-                className={`relative whitespace-nowrap px-4 py-2.5 font-semibold outline-none focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-primary/25 ${tab === k ? "text-foreground" : "text-muted hover:text-foreground"}`}>
+                className={`relative whitespace-nowrap px-2.5 py-2.5 font-semibold outline-none sm:px-4 focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-primary/25 ${tab === k ? "text-foreground" : "text-muted hover:text-foreground"}`}>
                 {label}
                 {tab === k && <span aria-hidden className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-primary" />}
               </button>

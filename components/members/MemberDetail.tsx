@@ -55,7 +55,7 @@ function useMemberSocial(userId: string | undefined) {
   return counts;
 }
 
-const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex gap-4 py-1.5"><dt className="w-36 shrink-0 text-muted">{k}</dt><dd className="font-medium">{v || <span className="text-muted">—</span>}</dd></div>;
+const Row = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex gap-4 py-1.5"><dt className="w-36 shrink-0 text-muted">{k}</dt><dd className="min-w-0 font-medium [overflow-wrap:anywhere]">{v || <span className="text-muted">—</span>}</dd></div>;
 const Card = ({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) => (
   <section className={`${card} p-6`}><div className="mb-3 flex items-center justify-between border-b border-line pb-3"><h3 className="text-xl font-bold">{title}</h3>{action}</div>{children}</section>
 );

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { LuArrowLeft, LuClock, LuExternalLink, LuMapPin, LuPlay, LuSearchX, LuUsers } from "react-icons/lu";
+import { useAuth } from "@/components/AuthProvider";
 import { MotionLink } from "@/components/ui/Motion";
 import { Avatar, Pill } from "@/components/ui/parts";
 import { ApiError, currentGymId, mediaUrl } from "@/lib/api/http";
@@ -60,6 +61,7 @@ const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 
 export default function GymPublicPage() {
   const { id } = useParams<{ id: string }>();
+  const { me } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -118,8 +120,9 @@ export default function GymPublicPage() {
             {placeLine(g.location) && <p className="mt-1 flex items-center gap-1.5 text-muted"><LuMapPin size={15} />{placeLine(g.location)}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2.5 sm:pt-16">
-            {/* Asking to join the gym this session is acting as makes no sense — its staff add members directly. */}
-            {g.id !== currentGymId() && <JoinRequestButton gymId={g.id} gymName={g.name} plans={g.membership_plans ?? []} />}
+            {/* No "Request to join" on a gym this account already belongs to (owner, staff or member), nor on the
+                gym this session is acting as — its staff add members directly. */}
+            {g.id !== currentGymId() && !me?.accessibleGyms.some((x) => x.id === g.id) && <JoinRequestButton gymId={g.id} gymName={g.name} plans={g.membership_plans ?? []} />}
             <FollowGymButton gymId={g.id} name={g.name} following={social.is_following} onChange={setFollowing} />
           </div>
         </div>

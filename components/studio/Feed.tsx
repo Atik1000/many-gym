@@ -446,7 +446,7 @@ export default function Feed() {
           <Logo />
           <div className="flex flex-col gap-2.5">
             <button onClick={() => openComposer()} className="w-full rounded-[10px] border border-line bg-background px-3.5 py-3 text-left text-muted">Share an update from your gym…</button>
-            <div className="flex justify-between gap-2.5">
+            <div className="flex flex-wrap justify-between gap-2.5">
               <MotionButton className={btnGhost} onClick={() => openComposer()}><ImageIcon size={17} />Photo / Video</MotionButton>
               <MotionButton className={btnPrimary} onClick={() => openComposer()}><LuPlus size={17} />Create Post</MotionButton>
             </div>

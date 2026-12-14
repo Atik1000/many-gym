@@ -29,9 +29,10 @@ async function Sections({ searchParams }: { searchParams: PageProps<"/settings">
   const { tab } = await searchParams;
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+    // Centred like every other page: the side menu and the section together are at most 220 + 20 + 720 px.
+    <div className="mx-auto grid w-full max-w-[960px] grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       {/* A row of tabs that scrolls sideways on small screens; a side menu from lg up. */}
-      <nav aria-label="Settings sections" className={`${card} flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-5 lg:flex-col`}>
+      <nav aria-label="Settings sections" className={`${card} flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-[72px] lg:flex-col`}>
         {TABS.map((t) => (
           <Link
             key={t.id} href={`/settings?tab=${t.id}`} scroll={false}

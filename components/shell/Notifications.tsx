@@ -310,6 +310,13 @@ export default function Notifications() {
   const [leads] = useResource<Lead>(LEADS_KEY);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  // Escape closes the panel, like the other menus in the top bar.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   const stored = useSyncExternalStore(subscribeRead, () => { try { return localStorage.getItem(READ_KEY) ?? "[]"; } catch { return "[]"; } }, () => "[]");
   const read = useMemo<string[]>(() => { try { return JSON.parse(stored); } catch { return []; } }, [stored]);
 
