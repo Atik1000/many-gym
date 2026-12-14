@@ -2,7 +2,7 @@
 
 :root {
   /* Brand palette: primary #9fe870 (50%), secondary #d4f2c2 (30%), extra #454745 (10%); dark and light text. */
-  --background: #f5f7f3;
+  --background: #f2f4f7;
   --foreground: #121612;
   --surface: #ffffff;
   --muted: #454745;
@@ -127,9 +127,13 @@ div.absolute.shadow-xl { animation: pop .14s ease-out; transform-origin: top rig
 @media (min-width: 64rem) {
   .page-shell { padding-left: 84px; }
   .page-column { max-width: min(1240px, calc(100% - 392px)); }
-  /* the personal section's 84px rail never opens wider, so the column can use the whole width beside it */
+  /* the personal section's rail (104px, wide enough for one-line labels) never opens wider, so the column can use the whole width beside it */
+  .page-shell:has(> aside[data-rail]) { padding-left: 104px; }
   .page-shell:has(> aside[data-rail]) .page-column { max-width: min(1240px, 100%); }
   /* pages without a sidebar (Messages) take the full width */
   .page-shell:not(:has(> aside)) { padding-left: 0; }
   .page-shell:not(:has(> aside)) .page-column { max-width: 1240px; }
 }
+
+/* A full-screen page (Messages) fills everything under the top bar: no column width, no page padding. */
+.page-column:has([data-fullscreen]) { max-width: none !important; padding: 0 !important; }

@@ -51,12 +51,13 @@ export function GymConnectionCard({ g, wide }: { g: GymConnection; wide?: boolea
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cover && <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
       </div>
-      <div className="flex items-center gap-3 px-3 pb-3">
-        <span className="-mt-5 grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-surface bg-primary-50 text-primary-ink">
+      {/* The logo sits exactly half over the cover's bottom edge (-mt is half its 48px height); the text starts below the cover. */}
+      <div className="flex items-start gap-3 px-3 pb-3">
+        <span className="relative z-[1] -mt-6 grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-surface bg-primary-50 text-primary-ink shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : <LuDumbbell size={20} />}
         </span>
-        <span className="min-w-0 pt-2">
+        <span className="min-w-0 pt-1.5">
           <b className="block truncate group-hover:underline">{g.name}</b>
           {line && <span className="block truncate text-[13px] text-muted">{line}</span>}
         </span>

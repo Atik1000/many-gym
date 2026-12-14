@@ -148,7 +148,8 @@ function NavContent({ group, onNavigate, collapsed, onToggle }: { group: string;
 }
 
 /**
- * The personal (user) section's rail: icon above label, no title or collapse button — the logo lives in the navbar.
+ * The personal (user) section's rail: icon above label, both centred, each label on one line (the rail is 104px
+ * wide for that); no title or collapse button — the logo lives in the navbar.
  * Messages has no sidebar at all; the menu button still opens the drawer there on small screens.
  */
 function Rail() {
@@ -157,13 +158,13 @@ function Rail() {
   const { user } = useAuth();
   const items = PERSONAL_NAV.map((n) => (n.href === "/users/me" ? { ...n, href: user ? `/users/${user.id}` : "/settings" } : n));
   return (
-    <aside data-rail aria-label="Menu" className="fixed left-0 top-[60px] z-30 hidden h-[calc(100vh-60px)] w-[84px] flex-col items-center gap-2 border-r border-line bg-surface px-2 pt-5 lg:flex">
+    <aside data-rail aria-label="Menu" className="fixed left-0 top-[60px] z-30 hidden h-[calc(100vh-60px)] w-[104px] flex-col items-center gap-2 border-r border-line bg-surface px-2 pt-4 lg:flex">
       <nav aria-label="Sections" className="flex w-full flex-col gap-2">
         {items.map((item) => {
           const Icon = item.icon;
           const on = item.ready && isCurrent(item.href, pathname, params);
-          const cls = `flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-center text-[12px] leading-tight transition-colors ${on ? "bg-primary-50 font-semibold" : "font-medium hover:bg-background"} ${item.ready ? "" : "cursor-not-allowed opacity-50"}`;
-          const inner = <><Icon size={22} strokeWidth={on ? 2 : 1.75} /><span>{item.label}</span></>;
+          const cls = `flex w-full flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1 py-2.5 text-center text-[13px] leading-none transition-colors ${on ? "bg-primary-50 font-semibold" : "font-medium hover:bg-background"} ${item.ready ? "" : "cursor-not-allowed opacity-50"}`;
+          const inner = <><Icon size={22} strokeWidth={on ? 2 : 1.75} className="shrink-0" /><span className="block">{item.label}</span></>;
           return item.ready
             ? <Link key={item.label} href={item.href} aria-current={on ? "page" : undefined} className={cls}>{inner}</Link>
             : <span key={item.label} aria-disabled title={`${item.label} · coming soon`} className={cls}>{inner}</span>;

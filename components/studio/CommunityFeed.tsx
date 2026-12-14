@@ -109,21 +109,21 @@ export default function CommunityFeed({ feedType, top = [], onTopChange, onTopEd
         <input type="search" className={`${input} pl-10`} placeholder="Search posts, gyms or people…" aria-label={`Search ${tab.label}`} maxLength={200} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>}
 
-      {first && <div className={`${card} mt-4 h-40 animate-pulse`} />}
+      {first && <div className={`${card} mt-3 h-40 animate-pulse`} />}
       {error && (
-        <div className={`${card} mt-4 p-8 text-center text-muted`}>
+        <div className={`${card} mt-3 p-8 text-center text-muted`}>
           <p>{error}</p>
           <button className="mt-2 font-semibold text-primary-ink" onClick={() => void load(Math.max(1, page + (posts.length ? 1 : 0)), posts.length === 0)}>Try again</button>
         </div>
       )}
       {top.map((p) => <PostCard key={`top-${p.id}`} post={p} onChange={(n) => onTopChange?.(n)} onEdit={onTopEdit ? () => onTopEdit(p) : undefined} onDelete={onTopDelete ? () => onTopDelete(p) : undefined} />)}
       {!first && !error && posts.length === 0 && top.length === 0 && !loading && (
-        <div className={`${card} mt-4 p-10 text-center text-muted`}>
+        <div className={`${card} mt-3 p-10 text-center text-muted`}>
           <EmptyState icon={LuNewspaper} title={search ? "No posts match" : "Nothing to show"} hint={search ? "Try a different search." : tab.empty} />
         </div>
       )}
       {posts.filter((p) => !top.some((t) => t.id === p.id)).map((p, i) => <Reveal key={p.id} index={i % 5}><PostCard post={p} onChange={change} onFollowChange={followed} /></Reveal>)}
-      {hasMore && page > 0 && <div ref={sentinel} className="mt-4 h-16 animate-pulse rounded-xl border border-line bg-surface" aria-label="Loading more posts" />}
+      {hasMore && page > 0 && <div ref={sentinel} className="mt-3 h-16 animate-pulse rounded-xl border border-line bg-surface" aria-label="Loading more posts" />}
       {!hasMore && !error && posts.length > 5 && <p className="mt-6 text-center text-sm text-muted">You&apos;re all caught up</p>}
     </div>
   );

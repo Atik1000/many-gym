@@ -20,7 +20,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Suspense fallback={<aside className="fixed left-0 top-[60px] hidden h-[calc(100vh-60px)] w-[280px] bg-surface lg:block" />}>
             <Sidebar />
           </Suspense>
-          <main className="page-column min-w-0 px-4 pb-12 pt-5 sm:px-8 sm:pt-6 xl:px-14">
+          <main className="page-column min-w-0 px-3 pb-8 pt-3 sm:px-5 sm:pt-4 xl:px-6">
             {/* pages read today's date / localStorage, so they render after the shell instead of blocking prerender */}
             <Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl border border-line bg-surface" />}>
               {/* A person without a gym gets the personal pages; gym-management routes show a pointer instead. */}

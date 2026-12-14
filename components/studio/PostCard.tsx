@@ -176,7 +176,7 @@ export function PostCard({ post, onChange, onEdit, onDelete, onFollowChange }: {
   };
 
   return (
-    <article className={`${card} mt-4 px-[18px] py-4`}>
+    <article className={`${card} mt-3 px-4 py-3.5`}>
       <div className="flex items-center gap-3">
         {own && owner.kind === "gym" ? <Logo /> : <Avatar name={owner.name} size={44} src={owner.avatar} />}
         <div className="min-w-0">

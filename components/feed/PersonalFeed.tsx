@@ -55,29 +55,27 @@ export default function PersonalFeed() {
     }
   };
   return (
-    <div className="mx-auto grid max-w-[1000px] gap-4">
-      <Stories />
-
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="grid min-w-0 gap-4">
-          {user && (
-            // The text box starts right at the card's left edge (no avatar gutter), per the design.
-            <section className={`${card} flex items-center gap-2.5 p-3`} aria-label="Create a post">
-              <button type="button" onClick={() => open()} className="min-w-0 flex-1 rounded-[10px] bg-background px-3.5 py-2.5 text-left text-muted hover:bg-line/60">
-                Share anything..
-              </button>
-              <button type="button" className={`${btnGhost} shrink-0`} onClick={() => open()}><LuImage size={17} />Photo / Video</button>
-            </section>
-          )}
-
-          <section>
-            <CommunityFeed feedType="all" searchable={false} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
+    // The feed is the page's centre column; My Gyms sits in the space to its right (beside it on narrower screens).
+    <div className="mx-auto grid max-w-[1240px] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_minmax(0,680px)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-3 xl:col-start-2">
+        <Stories />
+        {user && (
+          // The text box starts right at the card's left edge (no avatar gutter), per the design.
+          <section className={`${card} flex items-center gap-2.5 p-3`} aria-label="Create a post">
+            <button type="button" onClick={() => open()} className="min-w-0 flex-1 rounded-[10px] bg-background px-3.5 py-2.5 text-left text-muted hover:bg-line/60">
+              Share anything..
+            </button>
+            <button type="button" className={`${btnGhost} shrink-0`} onClick={() => open()}><LuImage size={17} />Photo / Video</button>
           </section>
-        </div>
-        <aside className="hidden lg:sticky lg:top-[76px] lg:block">
-          <MyGymsCard />
-        </aside>
+        )}
+
+        <section>
+          <CommunityFeed feedType="all" searchable={false} top={mine} onTopChange={(n) => setMine((l) => l.map((p) => (p.id === n.id ? n : p)))} onTopEdit={(p) => open(p)} onTopDelete={setDeleting} />
+        </section>
       </div>
+      <aside className="hidden w-full lg:sticky lg:top-[72px] lg:block xl:col-start-3 xl:max-w-[280px]">
+        <MyGymsCard />
+      </aside>
 
       {composer && <Composer key={composer.key} editing={composer.editing} onClose={() => setComposer(null)} onSave={save} />}
       <ConfirmModal open={!!deleting} title="Delete post?" onClose={() => setDeleting(null)} onConfirm={() => void remove()}

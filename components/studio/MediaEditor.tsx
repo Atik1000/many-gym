@@ -7,43 +7,39 @@
  * kept on the draft and played back in the preview, but the whole file is still uploaded.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { LuLoaderCircle as Loader2, LuRotateCw, LuX as X } from "react-icons/lu";
+import { LuArrowLeft, LuLoaderCircle as Loader2, LuRotateCw } from "react-icons/lu";
 import { IMAGE_TYPES, validateFiles, type MediaItem } from "@/lib/media";
 import { btnGhost, btnPrimary, errorText, hint } from "@/lib/ui";
 
 export type Trim = { start: number; end: number };
 
-/** A dialog opened over another one (the composer). Escape closes this one only. */
+/**
+ * A screen of the composer (tagging people, editing a photo, trimming a video). It replaces the composer's own
+ * screen inside the same window, which slides between them, rather than opening a second dialog on top.
+ * The back arrow, or Escape, returns to the composer; Escape goes no further.
+ */
 export function SubDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
-    // Capture phase, so the dialog underneath never sees this Escape.
+    // Capture phase, so the composer never sees this Escape.
     e.stopPropagation();
     onClose();
   });
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
     const h = (e: KeyboardEvent) => onKey(e);
     window.addEventListener("keydown", h, true);
-    return () => { window.removeEventListener("keydown", h, true); prev?.focus?.(); };
+    return () => window.removeEventListener("keydown", h, true);
   }, []);
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 grid place-items-center bg-[rgba(73,84,114,.5)] p-5"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <motion.div role="dialog" aria-modal aria-label={title}
-        initial={{ opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 32 }}
-        className="flex max-h-[92vh] w-[600px] max-w-full flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5 text-[17px] font-bold">
-          {title}
-          <button onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-muted hover:bg-background"><X size={20} /></button>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2.5 border-t border-line px-5 py-3">{footer}</div>}
-      </motion.div>
-    </motion.div>
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-3">
+        <button onClick={onClose} aria-label="Back" title="Back" className="grid h-9 w-9 place-items-center rounded-full text-foreground hover:bg-background"><LuArrowLeft size={20} /></button>
+        <h2 className="text-[19px] font-bold">{title}</h2>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-4 py-4">{children}</div>
+      {footer && <div className="flex justify-end gap-2.5 border-t border-line px-4 py-3">{footer}</div>}
+    </section>
   );
 }
 

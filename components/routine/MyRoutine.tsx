@@ -41,8 +41,7 @@ function GymPicker({ gyms, value, onPick }: { gyms: GymOption[]; value: string; 
   const current = gyms.find((g) => g.id === value);
   return (
     <div ref={ref} className="relative">
-      <span className="mb-1 block text-[12px] font-semibold text-muted">Gym</span>
-      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)} disabled={!gyms.length}
+      <button type="button" aria-label="Gym" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)} disabled={!gyms.length}
         className="flex h-10 w-60 max-w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-left text-[14px] font-semibold hover:border-foreground/25 disabled:opacity-60">
         <LuDumbbell size={16} className="shrink-0 text-primary-ink" />
         <span className="min-w-0 flex-1 truncate">{current?.name ?? "No gym"}</span>
@@ -115,7 +114,7 @@ function DietTab({ gymId, rows, error }: { gymId: string; rows: diet.Assignment[
   const day = byDow.get(dow);
   const meals = day?.meals ?? [];
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
       <section className={`${card} p-4`}>
         <DayStrip value={dow} onPick={setDow} has={(d) => !!byDow.get(d)?.meals.length} />
         <div className="mt-4 flex items-start gap-4">
@@ -153,15 +152,14 @@ function DietTab({ gymId, rows, error }: { gymId: string; rows: diet.Assignment[
   );
 }
 
-/** The workout tab. There is no endpoint yet for a person to read their own routine. */
+/**
+ * The workout tab. There is no endpoint yet for a person to read their own routine, so this is always the
+ * "nothing assigned" card, the same as the diet tab shows for a gym with no diet plan.
+ */
 function WorkoutTab() {
-  const [dow, setDow] = useState(todayDow());
   return (
-    <section className={`${card} p-4`}>
-      <DayStrip value={dow} onPick={setDow} />
-      <div className="py-8">
-        <EmptyState icon={LuDumbbell} title="No workout plan to show yet" hint="Your gym hasn't shared a workout plan here yet. When your coach assigns you one, it shows up on this tab." />
-      </div>
+    <section className={`${card} p-8`}>
+      <EmptyState icon={LuDumbbell} title="No workout plan from this gym yet" hint="When your coach assigns you a workout plan, it shows up here." />
     </section>
   );
 }
@@ -200,7 +198,7 @@ export default function MyRoutine() {
 
   return (
     <div className="mx-auto max-w-[1120px]">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div role="tablist" aria-label="Routine" className="flex gap-6 border-b border-line">
           {TABS.map(({ key, label, icon: Icon }) => {
             const on = key === tab;

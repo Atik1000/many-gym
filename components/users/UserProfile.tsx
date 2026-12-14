@@ -261,10 +261,11 @@ export default function UserProfile() {
   const showMore = hasMore && <div className="mt-4 text-center"><MotionButton className={btnGhost} disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Loading…" : "Show more posts"}</MotionButton></div>;
 
   return (
-    <div className="mx-auto grid max-w-[1120px] items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className={`${card} p-5`} aria-label="Profile summary">
-        <div className="relative mx-auto w-fit">
-          <span className="block overflow-hidden rounded-2xl *:!rounded-2xl"><Avatar name={name} size={140} src={mediaUrl(about.avatar_url)} /></span>
+    <div className="mx-auto grid max-w-[1120px] items-start gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <aside className={`${card} p-4`} aria-label="Profile summary">
+        {/* The picture fills the card's width in a 4:3 box. */}
+        <div className="relative">
+          <span className="block aspect-[4/3] w-full overflow-hidden rounded-2xl *:!h-full *:!w-full *:!rounded-none"><Avatar name={name} size={240} src={mediaUrl(about.avatar_url)} /></span>
           {mine && (
             <span className="absolute bottom-2 right-2">
               <PhotoControl what="profile picture" has={!!about.avatar_url} onFile={upload("avatar")} onRemove={remove("avatar")}
@@ -274,7 +275,7 @@ export default function UserProfile() {
             </span>
           )}
         </div>
-        <h1 className="mt-4 flex flex-wrap items-center gap-2 text-2xl font-bold leading-tight"><span className="break-words">{name}</span>{about.is_private && <Pill tone="gray"><LuLock size={12} className="mr-1 inline" />Private</Pill>}</h1>
+        <h1 className="mt-3 flex flex-wrap items-center gap-2 text-2xl font-bold leading-tight"><span className="break-words">{name}</span>{about.is_private && <Pill tone="gray"><LuLock size={12} className="mr-1 inline" />Private</Pill>}</h1>
         {about.username && <p className="mt-0.5 break-all text-muted">@{about.username}</p>}
         {place && <p className="mt-2 flex items-start gap-1.5 text-muted"><LuMapPin size={16} className="mt-0.5 shrink-0" /><span className="break-words">{place}</span></p>}
         {counts && (counts.followers !== null || counts.following !== null) && (
@@ -307,7 +308,7 @@ export default function UserProfile() {
             )}
         </div>
         {gyms.length > 0 && (
-          <div className="mt-5 border-t border-line pt-4">
+          <div className="mt-4 border-t border-line pt-3">
             <h2 className="mb-2.5 font-bold">Connected with</h2>
             <div className="grid gap-2.5">{gyms.slice(0, 2).map((g) => <GymConnectionCard key={g.id} g={g} />)}</div>
             {gyms.length > 2 && <button type="button" onClick={() => goTab("gym")} className="mt-2 font-semibold text-primary-ink hover:underline">See all {gyms.length} gyms</button>}
@@ -316,8 +317,25 @@ export default function UserProfile() {
       </aside>
 
       <div className="min-w-0">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[28px] font-bold leading-tight">Profile</h2>
+        {/* No page title: the tabs lead, with the options menu at the end of their row. */}
+        <div className="flex items-center gap-2 border-b border-line">
+          <div role="tablist" aria-label="Profile sections" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              const at = TABS.findIndex(([k]) => k === tab);
+              const next = TABS[(at + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length][0];
+              goTab(next);
+              document.getElementById(`profile-tab-${next}`)?.focus();
+            }}>
+            {TABS.map(([k, label]) => (
+              <button key={k} id={`profile-tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls="profile-panel" tabIndex={tab === k ? 0 : -1}
+                onClick={() => tab !== k && goTab(k)}
+                className={`relative whitespace-nowrap px-4 py-2.5 font-semibold outline-none focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-primary/25 ${tab === k ? "text-foreground" : "text-muted hover:text-foreground"}`}>
+                {label}
+                {tab === k && <span aria-hidden className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-primary" />}
+              </button>
+            ))}
+          </div>
           <Dropdown label="Profile options" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-background hover:text-foreground focus-visible:ring-4 focus-visible:ring-primary/25 outline-none"
             button={<LuEllipsisVertical size={20} />}>
             {(close) => mine
@@ -336,34 +354,16 @@ export default function UserProfile() {
           </Dropdown>
         </div>
 
-        <div role="tablist" aria-label="Profile sections" className="mt-3 flex gap-1 overflow-x-auto border-b border-line"
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-            const at = TABS.findIndex(([k]) => k === tab);
-            const next = TABS[(at + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length][0];
-            goTab(next);
-            document.getElementById(`profile-tab-${next}`)?.focus();
-          }}>
-          {TABS.map(([k, label]) => (
-            <button key={k} id={`profile-tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls="profile-panel" tabIndex={tab === k ? 0 : -1}
-              onClick={() => tab !== k && goTab(k)}
-              className={`relative whitespace-nowrap px-4 py-2.5 font-semibold outline-none focus-visible:rounded-lg focus-visible:ring-4 focus-visible:ring-primary/25 ${tab === k ? "text-foreground" : "text-muted hover:text-foreground"}`}>
-              {label}
-              {tab === k && <span aria-hidden className="absolute inset-x-2 -bottom-px h-[3px] rounded-full bg-primary" />}
-            </button>
-          ))}
-        </div>
-
-        <div id="profile-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`} className="mt-5 grid gap-5">
+        <div id="profile-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`} className="mt-3 grid gap-3">
           {tab === "highlights" && (
             <>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <MediaCard kind="image" userId={uid} onViewAll={() => viewAll("image")} />
                 <MediaCard kind="video" userId={uid} onViewAll={() => viewAll("video")} />
               </div>
               <section aria-label="Posts">
                 {canPost && (
-                  <div className={`${card} mb-4 grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4`} aria-label="Create a post">
+                  <div className={`${card} mb-3 grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4`} aria-label="Create a post">
                     <Avatar name={name} size={44} src={mediaUrl(about.avatar_url)} />
                     <div className="flex flex-col gap-2.5">
                       <button type="button" onClick={() => setComposing(Date.now())} className="w-full rounded-[10px] border border-line bg-background px-3.5 py-3 text-left text-muted hover:border-primary/40">

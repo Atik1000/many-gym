@@ -8,7 +8,7 @@ import { MotionLink } from "@/components/ui/Motion";
 import { Avatar, Pill } from "@/components/ui/parts";
 import { ApiError, currentGymId, mediaUrl } from "@/lib/api/http";
 import { hasCoordinates, mapsLink, placeLine, publicGym, type GymPublicDetail, type PublicAmenity, type PublicPlan } from "@/lib/api/discover";
-import { btnGhost, btnPrimary, card } from "@/lib/ui";
+import { btnPrimary, card } from "@/lib/ui";
 import FollowGymButton from "./FollowGymButton";
 import JoinRequestButton from "./JoinRequestButton";
 
@@ -74,8 +74,6 @@ export default function GymPublicPage() {
     return () => { live = false; };
   }, [id]);
 
-  const back = <MotionLink href="/gyms" className={btnGhost}><LuArrowLeft size={17} />Back to search</MotionLink>;
-
   if (!loaded || loaded.id !== id) return <div className={`${card} mx-auto h-[420px] max-w-[920px] animate-pulse`} />;
   if (!loaded.gym) {
     return (
@@ -104,8 +102,7 @@ export default function GymPublicPage() {
     setLoaded((l) => l && l.gym && { ...l, gym: { ...l.gym, social: { ...social, is_following: following, followers_count: Math.max(0, social.followers_count + (following === social.is_following ? 0 : following ? 1 : -1)) } } });
 
   return (
-    <div className="mx-auto grid max-w-[920px] gap-5">
-      <div>{back}</div>
+    <div className="mx-auto grid max-w-[920px] gap-3">
 
       <section className={card}>
         <div className="h-[130px] overflow-hidden rounded-t-xl bg-[#1b1b25] sm:h-[200px]">
