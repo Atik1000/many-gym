@@ -14,11 +14,12 @@ export default function Page() {
       <StudioHeader />
       <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
         {/* Narrow column: what the gym is and who follows it. Wide column: stories and the feed. */}
-        <div className="grid min-w-0 gap-5">
+        {/* One shrinkable track each: a long name or email in a row is cut off ("…") instead of widening the column. */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <About />
           <Audience />
         </div>
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           <Stories />
           <Feed />
         </div>

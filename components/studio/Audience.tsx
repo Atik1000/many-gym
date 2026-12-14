@@ -267,7 +267,7 @@ export default function Audience() {
               : tab === "Followers" ? "No followers yet." : tab === "Following" ? "This gym doesn't follow anyone yet." : "You don't follow any gyms yet."}
           </p>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {rows.map((r) => (
               <li key={`${r.kind}-${r.id}`} className="flex items-center gap-3 rounded-xl bg-background px-3 py-2.5">
                 <Avatar name={r.name} size={38} src={r.avatar || undefined} />
