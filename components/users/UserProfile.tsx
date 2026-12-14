@@ -319,7 +319,7 @@ export default function UserProfile() {
       <div className="min-w-0">
         {/* No page title: the tabs lead, with the options menu at the end of their row. */}
         <div className="flex items-center gap-2 border-b border-line">
-          <div role="tablist" aria-label="Profile sections" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+          <div role="tablist" aria-label="Profile sections" className="-mb-px flex min-w-0 flex-1 gap-0 overflow-x-auto sm:gap-1 overflow-y-hidden [scrollbar-width:none]"
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               const at = TABS.findIndex(([k]) => k === tab);
